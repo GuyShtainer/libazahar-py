@@ -1,0 +1,636 @@
+64-bit atomics at an address that does not divide by 8 (lazpy_align): the console's ARM11 takes a data abort for
+ldrexd and strexd there. Every such load and store is counted, with the last address, kind and guest thread; with
+the boot option citra_lazpy_align_stop the run also ends before the access, as a fault. The exclusive write no
+longer crashes the host at such an address. Off and for an 8-aligned address nothing differs.
+Applies on top of the patches before it with fuzz 0.
+--- a/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64_a32.cpp
++++ b/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64_a32.cpp
+@@ -4,6 +4,7 @@
+  * Modified by libazahar-py, 2026: patch 0020 does not sync the cycle counters around the pre-access snapshot callback (0BSD).
+  * Modified by libazahar-py, 2026: patch 0074 does the same around the hit counter (0BSD).
+  * Modified by libazahar-py, 2026: patch 0078 adds the block probe (LazpyHot) (0BSD).
++ * Modified by libazahar-py, 2026: patch 0081 does not sync the cycle counters around the alignment check (0BSD).
+  */
+ 
+ #include <mcl/bit/bit_field.hpp>
+@@ -660,7 +661,7 @@
+     // libazahar-py (patch 0020): the pre-access snapshot callback does not sync the cycle counters; a tight loop of
+     // few-tick blocks would otherwise credit each call as 0 ticks (the timer scales and truncates) and never end the slice.
+     const u64 lazpy_exc = args[1].GetImmediateU64();
+-    const bool lazpy_pre = lazpy_exc == static_cast<u64>(A32::Exception::LazpyPreAccess) || lazpy_exc == static_cast<u64>(A32::Exception::LazpyPreAccessAtomic) || lazpy_exc == static_cast<u64>(A32::Exception::LazpyPreAccessExt) || lazpy_exc == static_cast<u64>(A32::Exception::LazpyCount);
++    const bool lazpy_pre = lazpy_exc == static_cast<u64>(A32::Exception::LazpyPreAccess) || lazpy_exc == static_cast<u64>(A32::Exception::LazpyPreAccessAtomic) || lazpy_exc == static_cast<u64>(A32::Exception::LazpyPreAccessExt) || lazpy_exc == static_cast<u64>(A32::Exception::LazpyCount) || lazpy_exc == static_cast<u64>(A32::Exception::LazpyAlign);
+     if (ctx.conf.enable_cycle_counting && !lazpy_pre) {
+         code.LDR(X1, SP, offsetof(StackLayout, cycles_to_run));
+         code.SUB(X1, X1, Xticks);
+--- a/externals/dynarmic/src/dynarmic/backend/x64/a32_emit_x64.cpp
++++ b/externals/dynarmic/src/dynarmic/backend/x64/a32_emit_x64.cpp
+@@ -4,6 +4,7 @@
+  * Modified by libazahar-py, 2026: patch 0020 does not sync the cycle counters around the pre-access snapshot callback (0BSD).
+  * Modified by libazahar-py, 2026: patch 0074: the same around the hit counter; the condition check follows lazpy_front (0BSD).
+  * Modified by libazahar-py, 2026: patch 0078 adds the block probe (LazpyHot) (0BSD).
++ * Modified by libazahar-py, 2026: patch 0081 does not sync the cycle counters around the alignment check (0BSD).
+  */
+ 
+ #include "dynarmic/backend/x64/a32_emit_x64.h"
+@@ -811,7 +812,7 @@
+     // libazahar-py (patch 0020): the pre-access snapshot callback does not sync the cycle counters (see the arm64 emitter)
+     const bool lazpy_pre = [&] {
+         const u64 e = inst->GetArg(1).GetImmediateAsU64();
+-        return e == static_cast<u64>(A32::Exception::LazpyPreAccess) || e == static_cast<u64>(A32::Exception::LazpyPreAccessAtomic) || e == static_cast<u64>(A32::Exception::LazpyPreAccessExt) || e == static_cast<u64>(A32::Exception::LazpyCount);
++        return e == static_cast<u64>(A32::Exception::LazpyPreAccess) || e == static_cast<u64>(A32::Exception::LazpyPreAccessAtomic) || e == static_cast<u64>(A32::Exception::LazpyPreAccessExt) || e == static_cast<u64>(A32::Exception::LazpyCount) || e == static_cast<u64>(A32::Exception::LazpyAlign);
+     }();
+     if (conf.enable_cycle_counting && !lazpy_pre) {
+         code.mov(code.ABI_PARAM2, qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_to_run)]);
+--- a/externals/dynarmic/src/dynarmic/frontend/A32/a32_ir_emitter.h
++++ b/externals/dynarmic/src/dynarmic/frontend/A32/a32_ir_emitter.h
+@@ -2,6 +2,7 @@
+  * Copyright (c) 2016 MerryMage
+  * SPDX-License-Identifier: 0BSD
+  * Modified by libazahar-py, 2026: patch 0020 adds lazpy_pending_pre (0BSD).
++ * Modified by libazahar-py, 2026: patch 0081 adds lazpy_align_pending and lazpy_align_end (0BSD).
+  */
+ 
+ #pragma once
+@@ -34,6 +35,9 @@
+ 
+     LocationDescriptor current_location;
+     int lazpy_pending_pre = 0; // libazahar-py: a pre-access snapshot to emit once the instruction's condition is resolved
++    // libazahar-py (patch 0081): the LazpyAlign callback waits for the condition; the block ends before this address
++    bool lazpy_align_pending = false;
++    std::uint32_t lazpy_align_end = 0;
+ 
+     size_t ArchVersion() const;
+ 
+--- a/externals/dynarmic/src/dynarmic/frontend/A32/translate/conditional_state.cpp
++++ b/externals/dynarmic/src/dynarmic/frontend/A32/translate/conditional_state.cpp
+@@ -3,6 +3,7 @@
+  * SPDX-License-Identifier: 0BSD
+  * Modified by libazahar-py, 2026: patch 0020 emits the pending pre-access snapshot once the condition passed (0BSD).
+  * Modified by libazahar-py, 2026: patch 0074 lets the block condition follow the hit counter (0BSD).
++ * Modified by libazahar-py, 2026: patch 0081 emits the pending alignment check once the condition passed (0BSD).
+  */
+ 
+ #include "dynarmic/frontend/A32/translate/conditional_state.h"
+@@ -86,6 +87,12 @@
+ 
+ bool IsConditionPassed(TranslatorVisitor& v, IR::Cond cond) {
+     const bool passed = IsConditionPassedImpl(v, cond);
++    if (v.ir.lazpy_align_pending) { // libazahar-py (patch 0081): a skipped instruction is not looked at
++        v.ir.lazpy_align_pending = false;
++        if (passed) {
++            v.ir.ExceptionRaised(Exception::LazpyAlign);
++        }
++    }
+     if (v.ir.lazpy_pending_pre != 0) {
+         const int kind = v.ir.lazpy_pending_pre;
+         v.ir.lazpy_pending_pre = 0;
+--- a/externals/dynarmic/src/dynarmic/frontend/A32/translate/impl/a32_translate_impl.cpp
++++ b/externals/dynarmic/src/dynarmic/frontend/A32/translate/impl/a32_translate_impl.cpp
+@@ -5,6 +5,7 @@
+  * Modified by libazahar-py, 2026: patch 0043 adds LazpyBlockStart at the end of the file (0BSD).
+  * Modified by libazahar-py, 2026: patch 0074 adds LazpyEmitCount at the end of the file (0BSD).
+  * Modified by libazahar-py, 2026: patch 0078 adds LazpyEmitHot before it (0BSD).
++ * Modified by libazahar-py, 2026: patch 0081 adds LazpyEndBefore, LazpyEmitAlign and LazpyEmitAlignEnd at the end of the file (0BSD).
+  */
+ 
+ #include "dynarmic/frontend/A32/translate/impl/a32_translate_impl.h"
+@@ -199,3 +200,35 @@
+     return true;
+ }
+ }  // namespace Dynarmic::A32
++
++// libazahar-py (patch 0081): the alignment stop gives every LDREXD and STREXD a block of its own.
++namespace Dynarmic::A32 {
++// The block ends here, so that all registers are in the state when the instruction's own block starts. LinkBlockFast:
++// no halt check.
++void LazpyEndBefore(IREmitter& ir) {
++    ir.SetTerm(IR::Term::LinkBlockFast{ir.current_location});
++}
++
++// The instruction at the current location starts this block: ask for the callback in front of it (also in a single
++// step). On a conditional instruction it is emitted once the condition passed (IsConditionPassed).
++void LazpyEmitAlign(IREmitter& ir, bool conditional) {
++    ir.lazpy_align_end = ir.current_location.PC() + 4;
++    if (conditional) {
++        ir.lazpy_align_pending = true;
++        return;
++    }
++    ir.ExceptionRaised(Exception::LazpyAlign);
++}
++
++// True at the instruction behind it: the block ends there with the pc written and the halt looked at.
++bool LazpyEmitAlignEnd(IREmitter& ir) {
++    const std::uint32_t pc = ir.current_location.PC();
++    if (ir.lazpy_align_end != pc) {
++        return false;
++    }
++    ir.UpdateUpperLocationDescriptor();
++    ir.BranchWritePC(ir.Imm32(pc));
++    ir.SetTerm(IR::Term::CheckHalt{IR::Term::ReturnToDispatch{}});
++    return true;
++}
++}  // namespace Dynarmic::A32
+--- a/externals/dynarmic/src/dynarmic/interface/A32/config.h
++++ b/externals/dynarmic/src/dynarmic/interface/A32/config.h
+@@ -4,6 +4,7 @@
+  * Modified by libazahar-py, 2026: patch 0020 adds Exception::LazpyBreakpoint and Exception::LazpyPreAccess (0BSD).
+  * Modified by libazahar-py, 2026: patch 0074 adds Exception::LazpyCount (0BSD).
+  * Modified by libazahar-py, 2026: patch 0078 adds Exception::LazpyHot and the UserConfig fields of the block probe (0BSD).
++ * Modified by libazahar-py, 2026: patch 0081 adds Exception::LazpyAlign (0BSD).
+  */
+ 
+ #pragma once
+@@ -70,6 +71,8 @@
+     LazpyCount,
+     /// libazahar-py: a block starts (time by function). Emitted in place: no call, no end of the block, no clock moved.
+     LazpyHot,
++    // libazahar-py (patch 0081): an LDREXD or STREXD is about to run (only with the alignment stop)
++    LazpyAlign,
+ };
+ 
+ /// These function pointers may be inserted into compiled code.
+--- a/externals/dynarmic/src/dynarmic/interface/exclusive_monitor.h
++++ b/externals/dynarmic/src/dynarmic/interface/exclusive_monitor.h
+@@ -1,6 +1,7 @@
+ /* This file is part of the dynarmic project.
+  * Copyright (c) 2018 MerryMage
+  * SPDX-License-Identifier: 0BSD
++ * Modified by libazahar-py, 2026: patch 0081 tells of 64-bit exclusive accesses that are not 8-aligned (0BSD).
+  */
+ 
+ #pragma once
+@@ -19,6 +20,10 @@
+ using VAddr = std::uint64_t;
+ using Vector = std::array<std::uint64_t, 2>;
+ 
++// libazahar-py (patch 0081): told of every 64-bit exclusive access at an address that does not divide by 8
++// (store 0: a load, 1: a store that got as far as the monitor); null: nobody asks.
++inline void (*lazpy_align_hook)(std::uint64_t address, int store) = nullptr;
++
+ class ExclusiveMonitor {
+ public:
+     /// @param processor_count Maximum number of processors using this global
+@@ -34,6 +39,11 @@
+     T ReadAndMark(size_t processor_id, VAddr address, Function op) {
+         static_assert(std::is_trivially_copyable_v<T>);
+         const VAddr masked_address = address & RESERVATION_GRANULE_MASK;
++        if constexpr (sizeof(T) == 8) { // libazahar-py (patch 0081)
++            if ((address & 7) != 0 && lazpy_align_hook != nullptr) {
++                lazpy_align_hook(address, 0);
++            }
++        }
+ 
+         Lock();
+         exclusive_addresses[processor_id] = masked_address;
+@@ -50,6 +60,11 @@
+     template<typename T, typename Function>
+     bool DoExclusiveOperation(size_t processor_id, VAddr address, Function op) {
+         static_assert(std::is_trivially_copyable_v<T>);
++        if constexpr (sizeof(T) == 8) { // libazahar-py (patch 0081)
++            if ((address & 7) != 0 && lazpy_align_hook != nullptr) {
++                lazpy_align_hook(address, 1);
++            }
++        }
+         if (!CheckAndClear(processor_id, address)) {
+             return false;
+         }
+--- a/src/citra_libretro/core_settings.cpp
++++ b/src/citra_libretro/core_settings.cpp
+@@ -9,8 +9,10 @@
+ // Modified by libazahar-py (patch 0067), 2026: the boot option citra_lazpy_call_times. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0069), 2026: the boot option citra_lazpy_cpu_times. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0071), 2026: the boot option citra_lazpy_draw_times. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0081), 2026: the boot option citra_lazpy_align_stop. Licensed GPLv2 or later, as this file.
+ 
+ #include <boost/hana/string.hpp>
++#include "citra_libretro/lazpy/align.h"
+ 
+ #include "citra_libretro/core_settings.h"
+ #include "citra_libretro/environment.h"
+@@ -73,6 +75,7 @@
+ static constexpr const char* lazpy_3dsx_memory = "citra_lazpy_3dsx_memory"; // libazahar-py patch 0049, not an Azahar setting
+ static constexpr const char* lazpy_net = "citra_lazpy_net"; // libazahar-py patch 0049, not an Azahar setting
+ static constexpr const char* lazpy_strict = "citra_lazpy_strict"; // libazahar-py patch 0059, not an Azahar setting
++static constexpr const char* lazpy_align_stop = "citra_lazpy_align_stop"; // libazahar-py patch 0081
+ static constexpr const char* lazpy_sd_times = "citra_lazpy_sd_times"; // libazahar-py patch 0061, not an Azahar setting
+ static constexpr const char* lazpy_call_times = "citra_lazpy_call_times"; // libazahar-py patch 0067, not an Azahar setting
+ static constexpr const char* lazpy_cpu_times = "citra_lazpy_cpu_times"; // libazahar-py patch 0069, not an Azahar setting
+@@ -880,6 +883,21 @@
+         "804 MHz Mode",
+         "Boot option, off or on; New 3DS only. On: an app that turns the 804 MHz mode on, in its header or with "
+         "osSetSpeedupEnable, gets three times the instructions per frame. Off: the mode changes nothing.",
++        nullptr,
++        config::category::system,
++        {
++            { "off", "Off" },
++            { "on", "On" },
++            { nullptr, nullptr }
++        },
++        "off"
++    },
++    {
++        config::system::lazpy_align_stop,
++        "Alignment Stop (libazahar-py)",
++        "Alignment Stop",
++        "Boot option, off or on. On: an LDREXD or STREXD at an address that does not divide by 8 ends the program as "
++        "a data abort. Off: such accesses are only counted. Needs the JIT.",
+         nullptr,
+         config::category::system,
+         {
+@@ -1443,6 +1461,10 @@
+         LazPy::speedup = LibRetro::FetchVariable(config::system::lazpy_speedup, "off") == "on";
+         LazPy::strict = LibRetro::FetchVariable(config::system::lazpy_strict, "off") == "on" ||
+                         LAZPY_FAULT(strict_on);
++        LazPy::align_stop =
++            LibRetro::FetchVariable(config::system::lazpy_align_stop, "off") == "on"; // patch 0081
++        LazPy::align = {};
++        LazPy::align_pending = {};
+         LazPy::sd_times = LibRetro::FetchVariable(config::system::lazpy_sd_times, "off") == "on" ||
+                           LAZPY_FAULT(sd_on); // patch 0061
+         LazPy::call_times =
+--- /dev/null
++++ b/src/citra_libretro/lazpy/align.cpp
+@@ -0,0 +1,44 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0081). Export: lazpy_align.
++//
++// out[5] = loads, stores, address, kind, thread of 64-bit atomics at an address that does not divide by 8, since the
++// boot. Codes: 0 ok, -3 no buffer, -4 the alignment stop is on with the interpreter, which cannot stop.
++
++#include <cstring>
++
++#include "citra_libretro/lazpy/align.h"
++#include "citra_libretro/lazpy/hooks.h"
++#include "common/settings.h"
++#include "core/core.h"
++#include "core/hle/kernel/kernel.h"
++#include "core/hle/kernel/thread.h"
++
++namespace LazPy {
++
++void AlignCount(uint64_t address, int store) {
++    uint32_t& count = store != 0 ? align.stores : align.loads;
++    if (align.kind == 0) {
++        const Kernel::Thread* thread =
++            Core::System::GetInstance().Kernel().GetCurrentThreadManager().GetCurrentThread();
++        align.addr = static_cast<uint32_t>(address);
++        align.kind = store != 0 ? 2u : 1u;
++        align.tid = thread != nullptr ? thread->thread_id : 0;
++    }
++    count += count != UINT32_MAX ? 1 : 0;
++}
++
++} // namespace LazPy
++
++extern "C" int lazpy_align(uint32_t* out) {
++    if (out == nullptr) {
++        return -3;
++    }
++    if (LazPy::align_stop && !Settings::values.use_cpu_jit.GetValue()) {
++        return -4;
++    }
++    const uint32_t v[5] = {LazPy::align.loads, LazPy::align.stores, LazPy::align.addr, LazPy::align.kind,
++                           LazPy::align.tid};
++    std::memcpy(out, v, sizeof(v));
++    return 0;
++}
+--- /dev/null
++++ b/src/citra_libretro/lazpy/align.h
+@@ -0,0 +1,35 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0081). 64-bit atomics at an address that does not divide by 8.
++
++#pragma once
++
++#include <array>
++#include <cstdint>
++
++namespace LazPy {
++
++// What was counted since the boot: replays of a rewind included. kind: 0 none, 1 load, 2 store, of the first one.
++struct AlignCounts {
++    uint32_t loads = 0, stores = 0, addr = 0, kind = 0, tid = 0;
++};
++inline AlignCounts align;
++
++// The registers just before an instruction the alignment stop ended the program at; put back when its core's run
++// returns. All cores run in turn on one thread, so one is enough.
++struct AlignPending {
++    bool valid = false;
++    uint32_t core = 0, cpsr = 0;
++    std::array<uint32_t, 16> gpr{};
++};
++inline AlignPending align_pending;
++
++void AlignCount(uint64_t address, int store);
++
++/// LDREXD or STREXD in ARM state (they have no Thumb form on this processor).
++inline bool IsAtomic64(uint32_t word) {
++    return (word >> 28) != 0xFu &&
++           ((word & 0x0FF00FFFu) == 0x01B00F9Fu || (word & 0x0FF00FF0u) == 0x01A00F90u);
++}
++
++} // namespace LazPy
+--- a/src/citra_libretro/lazpy/hooks.h
++++ b/src/citra_libretro/lazpy/hooks.h
+@@ -7,6 +7,7 @@
+ // Modified by libazahar-py (patch 0069), 2026: the option citra_lazpy_cpu_times. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0070), 2026: the cost of a drawing command. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py (patch 0071), 2026: the option citra_lazpy_draw_times. Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0081), 2026: the option citra_lazpy_align_stop. Licensed GPLv2 or later, as this file.
+ 
+ #pragma once
+ 
+@@ -52,6 +53,10 @@
+ // and the data memory barrier its cost. A state does not record it.
+ inline bool cpu_times = false;
+ 
++// Boot option citra_lazpy_align_stop (patch 0081): an LDREXD or STREXD at an address that does not divide by 8 ends the
++// program as a data abort. Off: such accesses are only counted. A state does not record it.
++inline bool align_stop = false;
++
+ // What the drawing command whose "finished" signal comes next costs (patch 0070), in thousandths of a tick, at 268 MHz
+ // and with the 804 MHz mode running; -1: no cost was set, so the signal comes as Azahar sends it. Set just before the
+ // signal is raised and taken by gsp::Gpu in the same call, so no state is ever saved with one here.
+--- a/src/core/arm/dynarmic/arm_dynarmic.cpp
++++ b/src/core/arm/dynarmic/arm_dynarmic.cpp
+@@ -8,10 +8,12 @@
+ // Modified by libazahar-py (patch 0069), 2026: with citra_lazpy_cpu_times, waits are charged. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0078: with time by function on, a probe at each block's start and every tick handed over is told.
+ // Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0081), 2026: the count of badly aligned 64-bit atomics and the stop at one. Licensed GPLv2 or later, as this file.
+ 
+ #include <csignal>
+ #include <cstring>
+ #include <dynarmic/interface/A32/a32.h>
++#include <dynarmic/interface/exclusive_monitor.h>
+ #include <dynarmic/interface/optimization_flags.h>
+ #include "common/assert.h"
+ #include "common/logging/log.h"
+@@ -31,6 +33,7 @@
+ 
+ // libazahar-py (patch 0020): the breakpoint emitter lives in the dynarmic target (its IR headers are not on this
+ // target's include path); it is defined in a32_translate_impl.cpp.
++#include "citra_libretro/lazpy/align.h"
+ #include "citra_libretro/lazpy/cover.h"
+ #include "citra_libretro/lazpy/fault.h"
+ #include "citra_libretro/lazpy/hooks.h"
+@@ -44,6 +47,9 @@
+ std::uint32_t LazpyBlockStart(const IREmitter& ir);
+ void LazpyEmitHot(IREmitter& ir, bool count_front); // patch 0078
+ bool LazpyEmitCount(IREmitter& ir, std::uint32_t probe, bool arm_conditional); // patch 0074
++void LazpyEndBefore(IREmitter& ir); // patch 0081
++void LazpyEmitAlign(IREmitter& ir, bool conditional);
++bool LazpyEmitAlignEnd(IREmitter& ir);
+ } // namespace Dynarmic::A32
+ 
+ #ifndef SIGILL
+@@ -68,6 +74,22 @@
+         if (LAZPY_FAULT(lookback_block)) { // patch 0069
+             lazpy_block_start = Dynarmic::A32::LazpyBlockStart(ir);
+         }
++        // libazahar-py (patch 0081): with the alignment stop a 64-bit atomic has a block of its own. Both ends of it
++        // come before anything else is emitted for this address; the check itself comes after a breakpoint.
++        std::optional<std::uint32_t> atomic64;
++        if (LazPy::align_stop && !is_thumb) {
++            if (Dynarmic::A32::LazpyEmitAlignEnd(ir)) {
++                return false;
++            }
++            const auto word = memory.Read32OrNullopt(pc);
++            if (word && LazPy::IsAtomic64(*word)) {
++                if (pc != Dynarmic::A32::LazpyBlockStart(ir)) {
++                    Dynarmic::A32::LazpyEndBefore(ir);
++                    return false;
++                }
++                atomic64 = word;
++            }
++        }
+         // libazahar-py (patch 0043): only a block's start is known to run; a later instruction may be jumped over.
+         if (LazPy::cover.bits != nullptr &&
+             (LazPy::cover.every || pc == Dynarmic::A32::LazpyBlockStart(ir))) {
+@@ -75,7 +97,14 @@
+         }
+         if (Core::LazDbg::g.nbp != 0 && Core::LazDbg::IsBp(pc)) {
+             if (!Core::LazDbg::p.on) {
+-                return !Dynarmic::A32::LazpyEmitBreakpoint(ir, pc);
++                if (Dynarmic::A32::LazpyEmitBreakpoint(ir, pc)) {
++                    return false;
++                }
++                if (atomic64) { // libazahar-py (patch 0081): the single step over the breakpoint is checked too
++                    const bool conditional = (*atomic64 >> 28) < 0xEu && !LAZPY_FAULT(align_cond);
++                    Dynarmic::A32::LazpyEmitAlign(ir, conditional);
++                }
++                return true;
+             }
+             // libazahar-py (patch 0074): counted, not stopped; the block goes on
+             const auto first = memory.Read32OrNullopt(pc & ~3u);
+@@ -84,6 +113,10 @@
+                 return false;
+             }
+         }
++        if (atomic64) { // libazahar-py (patch 0081)
++            const bool conditional = (*atomic64 >> 28) < 0xEu && !LAZPY_FAULT(align_cond);
++            Dynarmic::A32::LazpyEmitAlign(ir, conditional);
++        }
+         if (Core::LazDbg::g_exact_watch && (Core::LazDbg::g.nw > 0 || Core::LazDbg::p.faults)) {
+             int kind = 0;
+             bool arm_conditional = false;
+@@ -126,6 +159,9 @@
+         return memory.Read32(vaddr);
+     }
+     std::uint64_t MemoryRead64(VAddr vaddr) override {
++        if (LAZPY_FAULT(align_all) && (vaddr & 7) != 0) { // patch 0081: also LDRD and the like
++            LazPy::AlignCount(vaddr, 0);
++        }
+         return memory.Read64(vaddr);
+     }
+ 
+@@ -207,6 +243,9 @@
+             }
+             return;
+         }
++        case Dynarmic::A32::Exception::LazpyAlign:
++            LazpyAlignCheck(pc); // libazahar-py (patch 0081)
++            return;
+         case Dynarmic::A32::Exception::LazpyCount:
+             // libazahar-py (patch 0074): a listed pc while the debugger counts
+             Core::LazDbg::PastBreakpoint(parent, pc);
+@@ -304,6 +343,36 @@
+         }
+     }
+ 
++    // libazahar-py (patch 0081): an LDREXD or STREXD starts the block at pc. A good address: nothing. A bad one: the
++    // program ends as it does on a data abort, and LazpyAfterRun puts the registers back once the block has ended. The
++    // reservation is cleared here too, so that a STREXD writes nothing.
++    void LazpyAlignCheck(VAddr pc) {
++        const auto word = memory.Read32OrNullopt(pc);
++        if (!word) {
++            return;
++        }
++        const u32 address = parent.jit->Regs()[(*word >> 16) & 15u];
++        if ((address & 7u) == 0) {
++            return;
++        }
++        const bool store = (*word & 0x00100000u) == 0;
++        LazPy::AlignCount(address, store ? 1 : 0);
++        parent.SetPC(pc); // linked blocks do not write it
++        auto& held = LazPy::align_pending;
++        held.gpr = parent.jit->Regs();
++        held.cpsr = parent.jit->Cpsr();
++        held.core = parent.GetID();
++        held.valid = true;
++        parent.jit->ClearExclusiveState();
++        char detail[64]; // an app event row keeps 63 letters
++        std::snprintf(detail, sizeof(detail), "data abort: 64-bit %s at 0x%08X: alignment fault (FSR 1)",
++                      store ? "store" : "load", address);
++        LazPy::AppCrashed(parent.system, detail, pc, parent.GetReg(14));
++        Core::LogException(parent.system, Core::ExceptionType::DataAbort);
++        LazPy::AfterException(parent.system);
++        parent.PrepareReschedule();
++    }
++
+     void AddTicks(std::uint64_t ticks) override {
+         LazPy::Hot::Ticks(parent.GetID(), ticks); // libazahar-py (patch 0078)
+         parent.GetTimer().AddTicks(ticks);
+@@ -339,6 +408,8 @@
+     : ARM_Interface(core_id_, timer_), system(system_), memory(memory_),
+       cb(std::make_unique<DynarmicUserCallbacks>(*this)),
+       exclusive_monitor{dynamic_cast<Core::DynarmicExclusiveMonitor&>(exclusive_monitor_)} {
++    // libazahar-py (patch 0081): with the stop on only the stop counts, so that an abort is counted once
++    Dynarmic::lazpy_align_hook = LazPy::align_stop ? nullptr : &LazPy::AlignCount;
+     SetPageTable(memory.GetCurrentPageTable());
+ }
+ 
+@@ -351,6 +422,16 @@
+ // registers and flags go back to it, the report says pc_exact 1 and the next resume re-runs the instruction once with
+ // the watch hook muted. No match: the stop is reported approximate and nothing is restored.
+ static void LazpyAfterRun(Dynarmic::A32::Jit& jit, u32 core_id) {
++    // libazahar-py (patch 0081): an instruction the alignment stop ended at ran to its block's end; undo it
++    auto& held = LazPy::align_pending;
++    if (held.valid && held.core == core_id) [[unlikely]] {
++        held.valid = false;
++        if (!LAZPY_FAULT(align_norestore)) {
++            jit.Regs() = held.gpr;
++            jit.SetCpsr(held.cpsr);
++            jit.ClearExclusiveState();
++        }
++    }
+     auto& g = Core::LazDbg::g;
+     if (!g.pc_pending) [[likely]] {
+         return;
+--- a/src/core/arm/dyncom/arm_dyncom_interpreter.cpp
++++ b/src/core/arm/dyncom/arm_dyncom_interpreter.cpp
+@@ -1,6 +1,7 @@
+ // Copyright 2014-2026 Citra Emulator Project / Azahar Emulator Project
+ // Licensed under GPLv2 or any later version
+ // Refer to the license.txt file included.
++// Modified by libazahar-py (patch 0081), 2026: counts 64-bit atomics that are not 8-aligned. Licensed GPLv2 or later, as this file.
+ 
+ // Copyright 2012 Michael Kang, 2014 Citra Emulator Project
+ // Licensed under GPLv2 or any later version
+@@ -10,6 +11,7 @@
+ 
+ #include <algorithm>
+ #include <cstdio>
++#include "citra_libretro/lazpy/align.h"
+ #include "common/common_types.h"
+ #include "common/logging/log.h"
+ #include "common/microprofile.h"
+@@ -2283,6 +2285,9 @@
+     if (inst_base->cond == ConditionCode::AL || CondPassed(cpu, inst_base->cond)) {
+         generic_arm_inst* inst_cream = (generic_arm_inst*)inst_base->component;
+         unsigned int read_addr = RN;
++        if ((read_addr & 7) != 0) { // libazahar-py (patch 0081)
++            LazPy::AlignCount(read_addr, 0);
++        }
+ 
+         cpu->SetExclusiveMemoryAddress(read_addr);
+ 
+@@ -3760,6 +3765,9 @@
+         unsigned int write_addr = cpu->Reg[inst_cream->Rn];
+ 
+         if (cpu->IsExclusiveMemoryAccess(write_addr)) {
++            if ((write_addr & 7) != 0) { // libazahar-py (patch 0081)
++                LazPy::AlignCount(write_addr, 1);
++            }
+             cpu->UnsetExclusiveMemoryAddress();
+ 
+             const u32 rt = cpu->Reg[inst_cream->Rm + 0];
+--- a/src/core/memory.cpp
++++ b/src/core/memory.cpp
+@@ -4,6 +4,7 @@
+ // Modified by libazahar-py, 2026: calls g_fault_hook for unmapped CPU loads and stores (never code fetches), calls g_watch_hook for CPU loads and stores on watchpoint pages, advances past unmapped pages when registering a watchpoint and backs GetPointer on watchpoint pages (patch 0020). Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0074 calls g_past_fault_hook beside g_fault_hook. Licensed GPLv2 or later, as this file.
+ // Modified by libazahar-py, 2026: patch 0053 (guest memory is pages from the system; a state load leaves all-zero pages unwritten). Licensed GPLv2 or later, as this file.
++// Modified by libazahar-py (patch 0081), 2026: an exclusive write at a misaligned address does not crash the host. Licensed GPLv2 or later, as this file.
+ 
+ #include <array>
+ #include <csignal>
+@@ -11,6 +12,7 @@
+ #include <boost/serialization/array.hpp>
+ #include <boost/serialization/binary_object.hpp>
+ #include "audio_core/dsp_interface.h"
++#include "citra_libretro/lazpy/fault.h"
+ #include "common/archives.h"
+ #include "common/assert.h"
+ #include "common/atomic_ops.h"
+@@ -870,7 +872,23 @@
+     }
+     default:
+         UNREACHABLE();
++    }
++}
++
++// libazahar-py (patch 0081): a host's compare-and-swap faults when its bytes cross a 16-byte line (arm64), and a guest
++// may pass any address. At an address that is no multiple of the size, compare and write with memcpy: all guest cores
++// run in turn on one host thread.
++template <typename T>
++static bool LazpySwap(const VAddr vaddr, volatile T* const at, const T data, const T expected) {
++    if (vaddr % sizeof(T) != 0 && !LAZPY_FAULT(align_cas)) {
++        u8* const bytes = reinterpret_cast<u8*>(const_cast<T*>(at));
++        if (std::memcmp(bytes, &expected, sizeof(T)) != 0) {
++            return false;
++        }
++        std::memcpy(bytes, &data, sizeof(T));
++        return true;
+     }
++    return Common::AtomicCompareAndSwap(at, data, expected);
+ }
+ 
+ template <typename T>
+@@ -880,7 +898,7 @@
+     if (page_pointer) {
+         const auto volatile_pointer =
+             reinterpret_cast<volatile T*>(&page_pointer[vaddr & CITRA_PAGE_MASK]);
+-        return Common::AtomicCompareAndSwap(volatile_pointer, data, expected);
++        return LazpySwap<T>(vaddr, volatile_pointer, data, expected);
+     }
+ 
+     PageType type = impl->current_page_table->attributes[vaddr >> CITRA_PAGE_BITS];
+@@ -905,7 +923,7 @@
+         const auto volatile_pointer =
+             reinterpret_cast<volatile T*>(it->second.memory.GetPtr() + (vaddr & CITRA_PAGE_MASK));
+ 
+-        bool ret = Common::AtomicCompareAndSwap(volatile_pointer, data, expected);
++        bool ret = LazpySwap<T>(vaddr, volatile_pointer, data, expected);
+         if (ret && g_watch_hook != nullptr) { // a failed exclusive store wrote nothing: no write hit
+             g_watch_hook(vaddr, static_cast<u32>(sizeof(T)), 2, static_cast<u64>(data));
+         }
+@@ -922,13 +940,13 @@
+         RasterizerFlushVirtualRegion(vaddr, sizeof(T), FlushMode::Invalidate);
+         const auto volatile_pointer =
+             reinterpret_cast<volatile T*>(GetPointerForRasterizerCache(vaddr).GetPtr());
+-        return Common::AtomicCompareAndSwap(volatile_pointer, data, expected);
++        return LazpySwap<T>(vaddr, volatile_pointer, data, expected);
+     }
+     case PageType::RasterizerCachedMemoryWatchpoint: {
+         RasterizerFlushVirtualRegion(vaddr, sizeof(T), FlushMode::Invalidate);
+         const auto volatile_pointer =
+             reinterpret_cast<volatile T*>(GetPointerForRasterizerCache(vaddr).GetPtr());
+-        const bool ret = Common::AtomicCompareAndSwap(volatile_pointer, data, expected);
++        const bool ret = LazpySwap<T>(vaddr, volatile_pointer, data, expected);
+         if (ret && g_watch_hook != nullptr) { // a failed exclusive store wrote nothing: no write hit
+             g_watch_hook(vaddr, static_cast<u32>(sizeof(T)), 2, static_cast<u64>(data));
+         }
