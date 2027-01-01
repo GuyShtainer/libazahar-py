@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 18:31 (main loop). 1.21.0 is public and closed (main at a12ca598, joined into 63-int). Guy is awake and answering.
+As of: 2027-01-01 18:32 (main loop). 1.21.0 is public and closed (main at a12ca598, joined into 63-int). Guy is awake and answering.
 This file, in worktree .claude/worktrees/54-int (branch 63-int, on the cleaned history), is the current one; the copies elsewhere are older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
@@ -9,13 +9,14 @@ This file, in worktree .claude/worktrees/54-int (branch 63-int, on the cleaned h
 |---|---|---|---|
 | laz-6200, lane REL: the release kit and branch of 1.22.0 (brief runs/p64/briefs/REL.md) | branch release-1.22.0, .claude/worktrees/rel64; runs/p64/rel/REPORT.md | ac44ca60f928a78f6 | it hands back |
 | laz-6700, as-built review of lanes K and K2 together, opus (brief runs/p67/briefs/R2.md) | branch 67-k2, tip 6b9f0a98 (holds 67-k); runs/p67/review-built.md | af1f94ef9b6bd7252 | it hands back |
+| laz-500: clearing the leftovers of finished lanes and old release folders, Mac only (brief runs/p67/briefs/CLEAN.md) | runs/, .claude/worktrees; runs/p67/clean/report.md | a559da0641ee609c2 | it hands back |
 
 ## Next steps, in order
 1. laz-6700 (plan docs/plans/phase-67.md): both lanes are built (reports runs/p67/K/report-K.md, runs/p67/K2/report-K2.md). After the review: one sonnet job for its fixes, then 67-k2 waits. It joins nothing before 1.22.0 is cut: it carries ABI 20 for lazpy.17. At the join: rows for the kept folders of runs/p67/K2 in docs/storage/in-use.tsv.
 2. laz-6200, release 1.22.0 (lazpy.16, ABI 19): 64-x and 67-l are joined into 63-int since 18:16 (b2d15113). When lane REL hands back (runs/p64/rel/REPORT.md holds the order of commands), merge public main (a12ca598) into rel64 and ask Guy by card before any push or publish: his yes named 1.21.0.
 3. laz-5600, consoles: Guy said yes on 2026-12-31 at 20:16 to installing the measuring app on n2 (New) and o1 (Old). Start only after the session using the consoles writes that one is free and that Guy is at the Mac; one question at a time, n2 first. Rules, calls and limits: runs/p56/measured2/RULES.md and item 5600.
 4. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
-5. laz-500: the project was 26.88 GB at 00:20, the limit is 30. Ended, merged and to be cleared through ClearCache: worktrees 61-k2, 63-w, 64-k, 64-l, rel61, rel63; runs/p63/sim (252 MB). If more room is needed, the old release folders of runs/p51, p53, p54 (1.8 GB) are first compared with the GitHub releases ("Round 2" of runs/p60/report-clean.md). The branch 58-v alone holds tests/host/pixels/v_*: keep it.
+5. laz-500: the project was 35 GB at 18:32, the limit is 30. After the clean-up: read runs/p67/clean/report.md, correct the rows of docs/storage/in-use.tsv it names, and clear rel63 once the release kit of 1.22.0 is handed back. The branch 58-v alone holds tests/host/pixels/v_*: keep it.
 
 ## Waiting on Guy (only what blocks a step above)
 - The measuring app measure2: his yes at the guard window for n2 and for o1. The guard is in unattended mode, which asks nothing, so that mode is off for the sitting. Give him checked steps (skill RealSteps). Holds back only step 3.
