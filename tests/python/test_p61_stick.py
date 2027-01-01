@@ -9,13 +9,14 @@ from array import array
 
 import pytest
 
-from libazahar import ArgumentError, Circle, CStick, StateLibrary, _cli, _scene, _speed, library, live, stick_path
+from libazahar import ArgumentError, Circle, CStick, StateLibrary, Thumb, _cli, _scene, _speed, library, live, stick_path
 from libazahar._live_steps import compile_steps
 from libazahar._stick import expand_paths
 from test_cli import FakeEmu, run_cli
 from test_live_session import HERE, env  # noqa: F401  (the private live root and the fake holder)
 from test_p34_steps import StepsEmu, make_emulator
 from test_p36_library import project, stand_in, why  # noqa: F401  (the fixture makes states without a boot)
+from test_p61_thumb import recording
 
 
 def test_path_steps_compile_to_exact_pairs():
@@ -101,7 +102,7 @@ OLD_HOLDER = ("import sys;sys.path.insert(0,sys.argv[2]);sys.path.insert(0,%r);i
               "h.LIVE_PROTOCOL=17;from fakeholder import main;sys.exit(main(sys.argv[1]))") % str(HERE)
 
 
-def test_a_protocol_17_session_refuses_path(env, monkeypatch):  # noqa: F811
+def test_a_protocol_17_session_refuses_path_and_thumb(env, monkeypatch):  # noqa: F811
     monkeypatch.setenv("LAZ_LIVE_HOLDER_SNIPPET", OLD_HOLDER)
     session = live.start("old17", env, wait=False)
     try:
@@ -114,6 +115,26 @@ def test_a_protocol_17_session_refuses_path(env, monkeypatch):  # noqa: F811
         (session.folder / "session.json").write_text(json.dumps(dict(config, protocol=17)))
         with pytest.raises(ArgumentError, match="step path needs live protocol 18: restart the session"):
             session.do("wait 1; path circle 0 0 1 1 2")
+        with pytest.raises(ArgumentError, match="thumb needs live protocol 19: restart the session"):
+            session.thumb(Thumb())
+    finally:
+        session.stop()
+
+
+def test_the_command_line_takes_a_pad_file_and_turns_a_recording(env, tmp_path, monkeypatch, capsys):  # noqa: F811
+    pads, rec, out = tmp_path / "pads.ini", tmp_path / "rec.bin", tmp_path / "walk.path"
+    pads.write_text("[made-up]\nrest = 5 -3\n")
+    rec.write_bytes(recording([(77, 0)]))
+    assert _cli.main(["stick", str(rec), "--out", str(out)]) == 0 and out.is_file()
+    given = []
+    monkeypatch.setattr(live.LiveSession, "_thumb_reply",
+                        lambda self, thumb, name: given.append((thumb, name)) or {"ok": True, "exit_code": 0})
+    session = live.start("pads", env)
+    try:
+        assert _cli.main(["live", "thumb", "pads", "--file", str(pads), "--name", "made-up"]) == 0
+        assert given == [(Thumb(rest=(5, -3)), "made-up")]
+        assert _cli.main(["live", "thumb", "pads", "--file", str(pads)]) == 2 and len(given) == 1
+        assert "--file and --name go together" in capsys.readouterr().out
     finally:
         session.stop()
 
