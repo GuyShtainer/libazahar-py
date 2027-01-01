@@ -1489,6 +1489,27 @@ Limits for an app's threads, events and locks are the same on both.
 
 A pass on the Old model is no proof of real Old 3DS speed.
 
+**Try it with less processor.** Azahar can make the emulated processor slower at boot, to see what your program does
+when it has less of it:
+
+```python
+with Emulator("app.3dsx", "runs/slow", model="old", options={"citra_cpu_clock_percentage": "50"}) as emu:
+    emu.run(600)
+```
+
+The value goes in steps of 25 (100 is normal). Measured with our test app on the Old model, each run twice with equal
+results:
+
+- **Your program's own instructions get dearer.** Plain arithmetic took 1.33 times the busy ticks at 75, 2.0 times at 50
+  and 4.0 times at 25. A program that waits for the screen looks the same until its work no longer fits a frame: with a
+  heavy load, 25 took two frames of the emulator for each frame of the app.
+- **The waits for the card and the drawing times do not shrink or grow.** With `times="sd"`, card jobs at 50 took under
+  0.2 % longer than at 100. With `times="draw"`, drawing jobs took 0.3 to 7 % longer: that is the part your program's own
+  instructions take. Without `times` drawing takes almost no time at any value.
+
+**No value is an Old 3DS.** Arithmetic is about right at 100 and becomes too slow below it, while memory outside the
+cache stays too fast. Use it to find what breaks when there is less processor, not to measure speed.
+
 **The fast mode of a New 3DS.** Off by default. `Emulator(speedup=True)`, `run --speedup`, `speedup = yes` in the
 `[library]` of a state library, or `states --speedup` and `speed --speedup`. Then an app that turns the 804 MHz mode on,
 with `osSetSpeedupEnable` or in its header, gets three times the instructions per frame; an app that does not is not
@@ -1560,6 +1581,12 @@ time.
 
 This is the order of size, on two cards, not the numbers of your card. A 1 MB read is faster with the setting than
 without it. Changing four bytes of an existing file also costs 95 ms; that case was not measured.
+
+**Many small reads: `sd` hides the fault.** By our table a read costs 100 ns a byte and nothing for being a read, so one
+of 2 KB takes 0.2 ms with `sd` and 0.9 ms without it. A program that reads in many small pieces therefore looks better
+with the setting on. A 3DS port reported, from one console of each kind, about 29 ms a small read on an Old 3DS and 8 ms
+on a New one; the same Old console also read 2 MB from 160 scattered places in 0.78 s. These differ a lot, so measure
+your own reads on your console.
 
 **`calls`.** `svcSleepThread`, `svcSignalEvent`, `svcWaitSynchronization` (one object) and `svcGetSystemTick` take the
 ticks of a value between the two consoles, which differ by 13 %. No other call changes. Ticks here against the console:
@@ -4146,8 +4173,8 @@ file). So the rows with `(not booked)` add up to `emu.busy` but for rounding. Th
 and an idle core books nothing. System modules, the GPU and sound are not seen, and inlined code counts for the function
 it was inlined into.
 
-With `speedup=True` (New 3DS, 804 MHz), and with a `clock=` other than 100, the ticks are those the clock takes, so a
-share stays a part of the frame's time.
+With `speedup=True` (New 3DS, 804 MHz), and with `citra_cpu_clock_percentage` in `options=` (section 10d), the ticks
+are those the clock takes, so a share stays a part of the frame's time.
 
 - While counting, each guest thread that has run keeps a table of 2 MiB of address space for each core it ran on, until
   the next `start()` (two after the clock's speed changed in the count). Only the pages that are written use memory,
