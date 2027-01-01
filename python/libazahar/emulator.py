@@ -16,7 +16,7 @@ from array import array
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from . import (_abi, _appfile, _args, _calls, _card, _cfg, _cheats, _controls, _cover, _hot, _inject, _keyboard, _install, _links, _model, _net_router, _pace, _paths, _past,
+from . import (_abi, _appfile, _args, _calls, _card, _cfg, _cheats, _controls, _cover, _hot, _inject, _keyboard, _install, _links, _memuse, _model, _net_router, _pace, _paths, _past,
                _rewind, _sdfault, _shown, _slots, _split, _starved, _wav, elf as _elf, images)
 from ._client import FREE_STATE_BUFFERS, Wait, WorkerClient, reap_process
 from ._live_sd import check_rel
@@ -2519,6 +2519,20 @@ class Emulator:
         no time for ``seconds`` of the emulated console; ``found`` names them (docs/USING.md). One look every 30 frames.
         NeedsLazpyCore on a core before lazpy.17, StateError in a Wireless link and inside a callback."""
         return _starved.start(self, seconds)
+
+    def memory_use(self) -> "_memuse.MemoryUse":
+        """The app's heap, linear memory and VRAM now: total, used, free and the largest free piece (docs/USING.md).
+        It reads the lists of libctru and of its C library by their names, so it needs the app's ELF (``elf=``).
+        StateError without one, before the app has set up its heap, while a thread was changing the memory (run one
+        more frame) and inside a callback."""
+        _split.refuse_in_callback(self, "memory_use")
+        return _memuse.look(self)
+
+    def watch_memory(self, every: int = _memuse.EVERY) -> "_memuse.MemoryWatch":
+        """Watch, until ``stop()`` or the end of the ``with`` block, the heap and the linear memory: one look now and
+        one every ``every`` frames; ``result`` says for each whether its use keeps rising (docs/USING.md). A load or a
+        reset begins a new series. StateError without the app's ELF, in a Wireless link and inside a callback."""
+        return _memuse.watch(self, every)
 
     def _thread_runs(self) -> List[Tuple[int, int, int]]:
         """``(tid, flags, tick)`` of every guest thread (core lazpy.17)."""

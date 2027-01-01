@@ -120,6 +120,7 @@ PUBLIC_NAMES = [
     "Picture", "Sheet", "DepthImage", "Stems", "StateLibrary",
     "MODELS", "state_model", "Cover", "ScreenIs", "VarPlace", "Waited", "KeyboardError", "stick_path", "Thumb",
     "Smoothing", "SmoothResult", "SmoothRow", "SmoothCheck", "BadAtomics", "CallFilter",
+    "MemoryUse", "MemoryResult", "SoundResult", "sound_of",
 ]
 
 

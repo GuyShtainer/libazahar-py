@@ -4,7 +4,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import struct
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
+
+if TYPE_CHECKING:
+    from ._sound import SoundResult
 
 __all__ = ["Picture", "Shot", "WatchRow", "MemoryFault", "StopInfo", "Registers", "RunResult", "SaveInfo", "Stats", "ThreadInfo",
            "MicInfo"]
@@ -226,6 +229,12 @@ class RunResult:
     frame_open: int = 0                                     # 1: the batch ended inside frame ``frames + 1``
     events: Tuple[AppEvent, ...] = ()
     crash: Optional[Crash] = None
+
+    def sound(self) -> "SoundResult":
+        """Silence, clipping and gaps of this batch's samples, as :func:`libazahar.sound_of` (docs/USING.md); nothing
+        is judged until ``check()``. ArgumentError for a run without ``audio=True``."""
+        from ._sound import sound_of
+        return sound_of(self)
 
 
 @dataclass(frozen=True)
