@@ -126,3 +126,5 @@ runs/p61/rel	laz-6100: release scripts, notes, logs and checks of 1.20.0	2027-01
 .claude/worktrees/61-k2	laz-6100: lanes K2 and W2 of the second release (branch 61-w2)	2027-01-01	W2 is merged
 runs/p60/kept-cores	laz-500: built cores kept from the cleared build trees (sha256 checked)	2027-01-01	never read by a test for a month
 runs/p60/kept-diffs	laz-500: the edits of the cleared source trees	2027-01-01	never
+runs/p63/s0	laz-6300: step 0 of lane V, the comparison with GDB	2027-01-01	phase 63 is released
+runs/p63/V	laz-6300: lane V's report and the guide text for lane W	2027-01-01	phase 63 is released

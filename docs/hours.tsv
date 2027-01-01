@@ -1280,3 +1280,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2027-01-01	plan of phase 63 revised, lane briefs	phase-63	aa6244eedc4684dfe	opus	plan	process	02:38	02:45	0.11	agent duration
 2027-01-01	legal audit of 1.20.0	phase-61	a577689f46a05ee56	opus	review	process	02:45	02:51	0.15	agent duration
 2027-01-01	history of 1.20.0 cleaned in a scratch copy, phase 64 briefed	phase-61	main	opus	main	process	02:51	02:56	0.15	date
+2027-01-01	lane V: variables by C name, step 0 against GDB	phase-63	af166477f1d1340c9	sonnet	build	build	02:45	02:57	0.20	agent duration

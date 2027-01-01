@@ -30,3 +30,4 @@ The roadmap and the first phase's plan are reviewed and revised; the phase then 
 ## Lessons and notes
 - His approval covers planning and building these features. It does not cover deletes, legal decisions, accounts or steps on
   the consoles; publishing a release follows his standing word once every gate passes.
+- 2027-01-01 02:57 Lane V is done and merged (5cdcc778; 53803f17, c6fc62c0). Step 0 passed: on testapp.elf 294 variables (250 needed) and 1227 paths equal to GDB, 0 different, 14 refused with a reason; C++ as DWARF 4 and 5 85 equal, with -flto 81 equal; 0.06 to 0.3 s, 3.7 MB. 4 tests passed in the lane, three red proofs. Not proven yet: nothing ran against a real Emulator (lane W's T5 does); structs only declared and split or zstd debug data have no test. The joint run comes once, after PX is merged. Report with the guide's text: runs/p63/V/report-V.md.
