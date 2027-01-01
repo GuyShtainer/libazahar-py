@@ -19,7 +19,7 @@ In preparation (laz-6700, laz-6500; core lazpy.17 on all three systems, host ABI
 - `emu.memory_use()`, `emu.watch_memory()` and `run --free-memory`: heap, linear memory and VRAM in use, and a trend over a long run.
 - `r.sound()` and `python -m libazahar sound FILE.wav`: silence, clipping and gaps in the app's sound.
 - Free memory and the sound check were tried with a running emulator on a Mac and on Linux, not on Windows.
-- Tried with the new core on a Mac, Windows and Linux (under WSL): the tests of the card, thread and picture counts on a real core. Not tried: a real 3DS.
+- The card, thread and picture counts were tried on a real core on a Mac, Windows and Linux. The Windows run was during development, before two corrections to the thread watch and the picture count. Not tried: a real 3DS.
 
 ## New in 1.22.0
 
