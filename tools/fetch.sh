@@ -30,7 +30,7 @@
 # The fallback: the test app has the same bytes in the previous release (v1.21.0 carries v1.0.0's testapp.3dsx). When it
 # cannot be downloaded from the current release (any curl failure), it is fetched once from the previous release
 # and checked against the same pinned sha256, and "fell back to <tag> for <asset>" goes to stderr. A sha256 mismatch
-# never falls back. Neither core zip has a fallback (each release's page carries its own copy of the lazpy.15 cores): before its
+# never falls back. Neither core zip has a fallback (each release's page carries its own copy of the lazpy.16 cores): before its
 # release is published, fetch says so.
 #
 # Downloads are untrusted data (docs/map/rules.md rule 2): each lives in its own folder under dl/, is hashed BEFORE
@@ -241,7 +241,7 @@ if [ "$DO_CORE" -eq 1 ]; then
   esac
   pin_set "$CORE_SHA" --lazpy-core
   [ "$FORCE" -eq 0 ] || rm -f "$LAZPY_DIR/$CORE_FILE" "$LAZPY_DIR/NOTICES.md" "$LAZPY_DIR/SOURCE.md"
-  # no fallback for either zip: each release's page carries its own copy of the lazpy.15 cores
+  # no fallback for either zip: each release's page carries its own copy of the lazpy.16 cores
   MISSING_HINT="$REL_TAG is not published yet"
   get "$REL_BASE/$CORE_ZIP" "$CORE_SHA" "$LAZPY_DIR/$CORE_ZIP"
   MISSING_HINT=""   # the hint belongs to this download only
