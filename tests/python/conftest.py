@@ -16,6 +16,8 @@ for _folder in (REPO / "python", REPO / "tests", Path(__file__).resolve().parent
     if str(_folder) not in sys.path:
         sys.path.insert(0, str(_folder))
 
+from core_kind import is_lazpy_core  # noqa: E402
+
 
 class HostPaths(NamedTuple):
     """The files an emulator test needs."""
@@ -92,8 +94,8 @@ def host_lib() -> Path:
 
 
 def _kind(core: Path) -> str:
-    """``lazpy`` for our patched core (its file name says so), else ``stock``."""
-    return "lazpy" if "lazpy" in core.name else "stock"
+    """``lazpy`` for our patched core (its exports say so, whatever the file is called), else ``stock``."""
+    return "lazpy" if is_lazpy_core(core) else "stock"
 
 
 def pytest_report_header(config: pytest.Config) -> str:

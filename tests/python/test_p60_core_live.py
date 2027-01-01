@@ -22,6 +22,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 import pytest
 
 import libazahar._client as _client
+from core_kind import is_lazpy_core
 from libazahar import Emulator, KeyboardError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -32,7 +33,7 @@ BUILD = REPO / "build"
 CORE = os.environ.get("LAZ_CORE", "")
 SYNC_FS = {"citra_async_fs_operations": "disabled"}
 
-pytestmark = [pytest.mark.slow, pytest.mark.skipif("lazpy" not in Path(CORE).name,
+pytestmark = [pytest.mark.slow, pytest.mark.skipif(not is_lazpy_core(CORE),
                                                    reason="needs LAZ_CORE (a lazpy core)")]
 
 # the worker operation of this test: the host's new calls, which no Emulator method reaches yet

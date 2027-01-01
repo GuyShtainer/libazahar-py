@@ -21,6 +21,7 @@ from typing import Dict, List
 import pytest
 
 import libazahar._client as _client
+from core_kind import is_lazpy_core
 from libazahar import Emulator
 
 
@@ -38,7 +39,7 @@ from libazahar import _worker
 _worker._OPS["p53_net"] = lambda lib, args: ctypes.CDLL(os.environ["LAZ_CORE"]).lazpy_net_mode(args[0])
 """
 
-pytestmark = [pytest.mark.slow, pytest.mark.skipif("lazpy" not in Path(CORE).name or not APP.is_file(),
+pytestmark = [pytest.mark.slow, pytest.mark.skipif(not is_lazpy_core(CORE) or not APP.is_file(),
                                                    reason="needs LAZ_CORE (a lazpy core) and build/testapp-connect.3dsx")]
 
 
