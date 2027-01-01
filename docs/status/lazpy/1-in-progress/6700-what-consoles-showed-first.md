@@ -11,7 +11,7 @@ hours: phase-67
 ## What it is
 One of our 3DS ports compared its runs on a real New and a real Old 3DS with the emulator. Open here: the cost of each
 small card read, the Old 3DS's real speed in a full scene, a warning for a thread that gets no time, and the number of
-pictures really shown. Asked for, not planned yet; it comes after phases 65 and 66 unless Guy puts it first.
+pictures really shown. Asked for, being planned; it goes before phases 65 (sound check, free memory) and 66 (several consoles from the command line).
 
 ## Exit gate
 A plan with one opus review; then each part proven by a test app that shows the fault with the setting on and not
@@ -30,3 +30,4 @@ none yet
 - 2027-01-01 10:44 Speed: a scene that ran at 17 pictures a second here ran at 7 to 10 on a real Old 3DS, as reported. Plain arithmetic agrees within 1 % (laz-5400). `citra_cpu_clock_percentage` below 100 was never tried by us.
 - 2027-01-01 10:44 `speed` prints frames drawn per 60: frames with draws, not new pictures on the screen.
 - 2027-01-01 10:44 Not known: whether the emulated HOME Menu can open the gift box of a newly installed title.
+- 2027-01-01 15:39 Guy, asked whether 1.20.0 may be published: "Od course. Anytbing else to build?" The main loop chose this item first and started its plan (opus, brief runs/p67/briefs/P.md, plan runs/p67/phase-67.md).
