@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 19                      /* 19: badly aligned 64-bit atomics, a stop at a chosen call, which instructions ran (core lazpy.16): azh_align, azh_break_call, AZH_STOP_CALL, azh_cover_ran_*; 18: scripted keyboard answers and SD card failures (core lazpy.15): azh_keyboard_*, azh_sd_fault*, AZH_STOP_KEYBOARD, azh_hot*; 17: drawing times with covered pixels (core lazpy.14); 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 15: what the application does, HOME with the program held, the guest network, quiet crashes; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 20                      /* 20: new pictures per screen counted in the host: azh_pictures, azh_pictures_read; 19: badly aligned 64-bit atomics, a stop at a chosen call, which instructions ran (core lazpy.16): azh_align, azh_break_call, AZH_STOP_CALL, azh_cover_ran_*; 18: scripted keyboard answers and SD card failures (core lazpy.15): azh_keyboard_*, azh_sd_fault*, AZH_STOP_KEYBOARD, azh_hot*; 17: drawing times with covered pixels (core lazpy.14); 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 15: what the application does, HOME with the program held, the guest network, quiet crashes; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -634,6 +634,25 @@ int azh_break_call(int32_t op, uint32_t kind, uint32_t number, const char *port)
  * get no mark. */
 int azh_cover_ran_watch(uint32_t start, uint32_t bytes);
 int azh_cover_ran_read(uint8_t *out, uint32_t cap);
+
+/* ABI 20: how many new pictures each screen got, counted in the host without waiting for the GPU. Booted, between
+ * frames. op: AZH_PICTURES_START clears the numbers and counts from now (the picture on the screen now is the base,
+ * if there is one, else the first completed frame is); AZH_PICTURES_STOP keeps the numbers. After each completed
+ * frame of azh_run the picture is copied and, one frame later, compared with the one before: the top screen (left eye)
+ * and the bottom one apart, colour only. compared = the comparisons made. still_* is the longest time one picture
+ * stood, in frames, its first one included, and that frame's absolute number. A state load or azh_reset is a cut
+ * (cuts + 1): nothing is compared across it. AZH_E_ORDER before the boot or (START) inside an open frame;
+ * AZH_E_UNSUPPORTED from START and from azh_pictures_read for a picture that is neither 400x480 nor the
+ * side-by-side stereo one, also when its size changes while counting. */
+enum { AZH_PICTURES_STOP = 0, AZH_PICTURES_START = 1 };
+typedef struct {
+    int64_t compared, new_top, new_bottom;
+    int64_t still_top, still_top_at, still_bottom, still_bottom_at;
+    int32_t on, cuts;
+} azh_pictures_info;
+AZH_SIZE_IS(azh_pictures_info, 64);
+int azh_pictures(int32_t op);
+int azh_pictures_read(azh_pictures_info *out);
 
 const char *azh_error(void);
 

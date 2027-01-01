@@ -53,6 +53,7 @@ int azh__dbg_midframe(void) { return midframe; }
 int azh__dbg_stopped(void) { return 0; }
 int azh__controls_drain(int *core_rc) { (void)core_rc; return 0; }    /* ABI 12: a core with no lazpy_drain */
 void azh__events_drop(void) {}
+void azh__pic_cut(void) {}                         /* ABI 20: a load cuts the picture count */
 int64_t azh__vblanks_total(void) { return vblanks; }
 void azh__counters_get(int64_t *f, int64_t *v) { *f = frames; *v = vblanks; }
 void azh__counters_set(int64_t f, int64_t v) { frames = f; vblanks = v; }

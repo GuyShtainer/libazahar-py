@@ -33,5 +33,6 @@ void test_abi12(void);
 void test_motion(void);
 void test_mic(void);
 void test_net(void);
+void test_pictures(void);
 
 #endif
