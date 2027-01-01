@@ -5,6 +5,7 @@ Stencil self-test: `stencil=N` in control.txt (N = 1..4) skips the normal loop. 
 Explorer keys (laz-4100; without them nothing changes):
 - `rooms=N` (1..8, with `draw=2d`): N rooms, each with its own background colour on both screens (red, green, blue, olive, purple, teal, light grey, grey); markers and counter as usual. A newly pressed A goes on to the next room, only from 400 frames after entering the room shown; each entry logs `room f=<frame> v=<room>`. In the last room A does nothing.
 - `load=N` (1..100000): every frame N thousand rounds of plain arithmetic (xorshift, the result kept so the compiler cannot drop it).
+- `flip=K` (1..1000000, with `draw=3d`): the top scene (triangle and counter) changes only every K frames and a counter on the bottom screen every 2K; all draw calls are still made every frame.
 - `fast=1`: `osSetSpeedupEnable(true)` at start.
 
 Console limits and times (phase 54; each measures once, at boot, and leaves 32-bit words in memory that the log line `words name=<name> addr=0x... n=<count>` points at; word 0 is 0x600D0054 when complete; the word lists are the enums of `source/limits.c` and `source/times.c`):
@@ -22,6 +23,11 @@ Phase 56 (word lists: the enums of `source/pixels.c`, `cycles.c` and `handover.c
 - `cycles=1`: at boot, the ticks of seven loops in assembly (chained and apart MUL and VMLA, loads in a chain, a free LightLock, a wait across a loop's edge), then 2,000,000 passes of the chained MUL.
 - `cmdwords=1` (phase 58, `source/cmdwords.c`): at boot, a command list of 16 words that jumps after 6 words to a list of 12, so the GPU reads 18 words in 2 lists.
 - `handover=1`: at boot, the ticks of GetSystemTick, SleepThread(0), SignalEvent and WaitSynchronization, of 200 round trips with a thread on core 0 and on core 1 (limit 30), and of a sleep of 100 ms.
+
+Phase 67 (`source/cardwork.c`, `source/starve.c`):
+- `reads=N:SIZE` (N * SIZE at most 2 MB): at boot, one file of 2 MB is made; then, between the functions `reads_begin` and `reads_end`, one open, N reads of SIZE bytes at scattered places, one read of the same number of bytes and a close. The words of `g_reads`: opens, reads, bytes, the ticks of the N reads, the ticks of the one read.
+- `starve=F`: from frame F a thread at the main thread's priority - 1, on the same core, loops for ever in `starve_forever`, so the main thread gets no more time.
+- `poll=1`: a thread at the main thread's priority + 1, on the same core, sleeps 0.1 ms over and over.
 
 ## control.txt
 One `key=value` a line, at most 16 lines of at most 64 bytes. A bad line is skipped and logged as `control error line=N`.

@@ -76,6 +76,12 @@ class Scene:
     text_frame: Optional[int]
     ended: str
     busy: Optional[Tuple[int, ...]] = None
+    # (comparisons, new top, new bottom, longest still top, longest still bottom) from frame 1 of the piece on,
+    # or None when not counted (``Emulator.count_pictures``)
+    pictures: Optional[Tuple[int, ...]] = None
+    # the piece's card work (``Emulator.card_work``): SD card opens, reads and bytes read, RomFS reads, SD card reads in
+    # the worst frame. () when the core counts none (before lazpy.17); None when not asked or saved before the figure
+    card: Optional[Tuple[int, ...]] = None
 
     def total(self, name: str) -> int:
         """The sum of one counter (``"draws"``, ``"vertices"``, ...) over the piece; 0 without a draw list."""
@@ -106,12 +112,23 @@ class Scene:
             data["counts"] = tuple(Count(*row[:len(Count.__dataclass_fields__)]) for row in data["counts"])
         if data.get("busy") is not None:
             data["busy"] = tuple(data["busy"])
+        if data.get("pictures") is not None:
+            data["pictures"] = tuple(data["pictures"])
+        if data.get("card") is not None:
+            data["card"] = tuple(data["card"])
         return cls(**data)
 
 
 def _busy(emu: Any) -> Optional[Tuple[int, ...]]:
     try:
         return emu.busy
+    except NeedsLazpyCore:
+        return None
+
+
+def _card(emu: Any) -> Any:
+    try:
+        return emu.card_work
     except NeedsLazpyCore:
         return None
 
@@ -213,12 +230,17 @@ def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] =
     cells: List[_screens.Cells] = []
     began: Optional[Tuple[int, ...]] = None
     loads = counting                            # False once the core has said that it has no load
+    card_began: Any = None                      # the card work before the piece, None when the core counts none
+    card_last: Any = None
+    card_worst = 0
+    counted: Any = None                         # the picture count, from the end of the piece's first frame
     for batch in range(1, wait + frames + 1):
         frame = batch - wait                    # the frame of the piece; <= 0 while waiting
         watch = dict(stop_file=until[0], stop_text=until[1], stop_every=1, stop_new=True) \
             if until and text_frame is None else {}
         if counting and frame == 1:
             began = _busy(emu)
+            card_began = card_last = _card(emu)
         result = emu.run(1, inputs=[(1, item) for item in held.get(batch, ())], exact_inputs=True, **watch)
         if result.stopped_by == "sd_text":
             text_frame = frame
@@ -227,6 +249,11 @@ def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] =
             break
         if frame < 1:
             continue
+        if counting and frame == 1:
+            counted = emu.count_pictures()
+        if card_last is not None:
+            now = _card(emu)
+            card_worst, card_last = max(card_worst, now.sd.reads - card_last.sd.reads), now
         if counting:
             load = _load(emu) if loads else None
             loads = load is not None
@@ -244,10 +271,21 @@ def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] =
     busy = None
     if began is not None and not ended:
         busy = tuple(after - before for after, before in zip(_busy(emu) or (), began))
+    card = None
+    if counting and not ended:
+        card = ()
+        if card_began is not None:
+            done = card_last - card_began
+            card = (done.sd.opens, done.sd.reads, done.sd.read_bytes, done.romfs.reads, card_worst)
+    shown = None
+    if counted is not None:
+        counted.stop()
+        if not ended:
+            shown = (counted.frames, counted.top, counted.bottom, counted.longest_top[0], counted.longest_bottom[0])
     return Scene(app=str(emu.app), app_sha256=_SUMS.sha(emu.app), core_sha256=_SUMS.sha(_paths.core_path(
         None if core is None else str(core))), system=_system(), model=emu.model, frames=frames, wait=wait,
         looks=tuple(looks), counts=tuple(counts) if counting else None, text_frame=text_frame,
-        ended=ended, busy=busy)
+        ended=ended, busy=busy, pictures=shown, card=card)
 
 
 class Build:

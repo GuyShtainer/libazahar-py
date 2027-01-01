@@ -20,10 +20,11 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
-from . import __version__, _abi, _calls, _cfg, _host, _keyboard, _paths, _settings, _slots, _split, elf as _elf
+from . import __version__, _abi, _calls, _card, _cfg, _host, _keyboard, _paths, _settings, _slots, _split, _starved, elf as _elf
 from . import _links, _live_sd
+from ._pace import NOT_CONSOLE_SPEED
 from ._atomics import BadAtomics, line_of
 from ._live_proto import core_flags
 from ._live_steps import compile_steps
@@ -570,18 +571,24 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         for text in args.watchpoint:
             target, length, kind = _watchpoint_spec(text)
             emu.watchpoints.add(target, length, kind)
+        counted = emu.count_pictures() if getattr(args, "count_pictures", False) else None
         recording = emu.record(args.record) if args.record is not None else contextlib.nullcontext()
-        with recording:                     # the file is finished after the run, also after an error
+        starved = getattr(args, "starved", None)
+        watching = contextlib.nullcontext() if starved is None else emu.watch_threads(starved)
+        with recording, watching as watched:    # the file is finished after the run, also after an error
             if steps is None:
                 result = _run_with_settings(emu, events, args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
             else:
                 with _settings_applied(emu, events):
                     result = emu.do(steps, exact_inputs=args.exact_inputs, stop_on_fault=args.stop_on_fault)
+        args.pictures_found = None if counted is None else _pictures_of(emu, counted)
         save_dir = getattr(emu, "save_dir", None)
         model = getattr(emu, "model", None)
         regs = _debug_stop(result, emu)
         domains = _domain_rows(emu) if args.domains else None
         args.atomics_found = _bad_atomics_of(emu)
+        args.card_found = _card_of(emu)
+        args.starved_found = () if watched is None else watched.found
         tag_file, tag_error = None, None
         if args.nfc_out is not None:
             try:
@@ -597,6 +604,16 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
     return result, saved, domains, regs, tag_file, tag_error, save_dir, model
 
 
+def _seconds(text: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        value = 0.0
+    if not 0 < value < 1e9:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number of seconds above 0")
+    return value
+
+
 def _bad_atomics_of(emu: Emulator) -> Optional[BadAtomics]:
     """The badly aligned 64-bit atomics of the run; None when there were none, the emulator closed or the core is older
     than lazpy.16."""
@@ -608,6 +625,33 @@ def _bad_atomics_of(emu: Emulator) -> Optional[BadAtomics]:
     except NeedsLazpyCore:
         return None
     return found if found.loads or found.stores else None
+
+
+def _card_of(emu: Emulator) -> Optional[_card.CardWork]:
+    """The card work of the run; None when the emulator closed or the core is older than lazpy.17."""
+    if emu.closed:
+        return None
+    try:
+        return getattr(emu, "card_work", None)       # a stand-in emulator of a test has none
+    except NeedsLazpyCore:
+        return None
+
+
+def _pictures_of(emu: Emulator, counted: Any) -> Optional[Dict[str, int]]:
+    """The numbers of ``--count-pictures``; None when the emulator closed before they could be read."""
+    if emu.closed:
+        return None
+    counted.stop()
+    return {"comparisons": counted.frames, "new_top": counted.top, "new_bottom": counted.bottom,
+            "longest_top": counted.longest_top[0], "longest_bottom": counted.longest_bottom[0]}
+
+
+def _pictures_line(found: Optional[Mapping[str, int]]) -> str:
+    if found is None:
+        return "pictures: not read, the emulator closed during the run"
+    return (f"pictures: new in {found['new_top']} (top) and {found['new_bottom']} (bottom) of "
+            f"{found['comparisons']} comparisons, longest still {found['longest_top']} (top) and "
+            f"{found['longest_bottom']} (bottom) frames")
 
 
 def _domain_rows(emu: Emulator) -> Optional[List[Dict[str, Any]]]:
@@ -645,11 +689,20 @@ def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: 
         print(line_of(args.atomics_found, args.align_stop))
     for row in domains or ():
         print(f"domain {row['name']} base={row['base']:#010x} size={row['size']:#x}")
+    for found in getattr(args, "starved_found", ()):
+        print(_starved.warning(found))
+    card = _card.lines(getattr(args, "card_found", None))
+    for line in card:
+        print(line)
     if saved is not None:
         print(f"saved k={saved.k} frame={saved.frame_total} path={saved.path}")
     if tag_file is not None:
         print(f"nfc-out: {tag_file}")
     print(f"workdir: {workdir}")
+    if getattr(args, "count_pictures", False):
+        print(_pictures_line(args.pictures_found))
+        if NOT_CONSOLE_SPEED not in card:                   # the sentence once
+            print(NOT_CONSOLE_SPEED)
 
 
 def _report_failure(args: argparse.Namespace, exc: BaseException, workdir: Optional[Path]) -> int:
@@ -721,6 +774,10 @@ def command_run(args: argparse.Namespace) -> int:
             body["result"].pop("watch", None)               # one ``watch`` key: the top one, with the data
         if args.domains:
             body["domains"] = domains
+        if args.count_pictures:
+            body["pictures"] = args.pictures_found
+        if getattr(args, "starved", None) is not None:
+            body["starved"] = [found._asdict() for found in args.starved_found]
         if args.atomics_found is not None:
             body["atomics"] = args.atomics_found._asdict()
         if args.nfc_out is not None:
@@ -987,6 +1044,11 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--record", type=Path, metavar="FILE",
                      help="record the screens and sound of the run (.mp4 .mkv .mov .webm need ffmpeg; .png needs none)")
     add_boot_flags(run)
+    run.add_argument("--count-pictures", action="store_true",
+                     help="say at the end how many new pictures each screen showed and the longest still one (USING 9)")
+    run.add_argument("--starved", type=_seconds, nargs="?", const=_starved.SECONDS, metavar="SECONDS",
+                     help="warn about a thread of the app that is ready to run and gets no time for SECONDS of the "
+                          "console (default 2; USING 12ze; core lazpy.17)")
     run.add_argument("--motion", action="store_true",
                      help="let the guest read the script's accel and gyro fields (citra_enable_motion=enabled; USING 6b)")
     run.add_argument("--model", choices=("old", "new"), help="the console: an Old or a New 3DS (Emulator(model=))")

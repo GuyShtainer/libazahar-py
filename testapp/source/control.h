@@ -67,6 +67,11 @@ typedef struct {
     uint32_t align_count;  // how many modes follow
     uint8_t align_modes[LAZ_ALIGN_MAX];  // align_mode values, in order
     uint32_t ask;          // ask=F, 0 = off: at frame F one svcGetProcessorID and one ptm:u battery request (align.c)
+    uint32_t flip;         // flip=K, 0 = off: with draw=3d the top scene changes every K frames, the bottom every 2K
+    uint32_t reads;        // reads=N:SIZE, 0 = off: at boot, N reads of SIZE bytes of one SD card file (cardwork.c)
+    uint32_t reads_size;   // that SIZE, 0 when reads is 0
+    uint32_t starve;       // starve=F, 0 = off: from frame F a thread above the main thread loops for ever (starve.c)
+    uint32_t poll;         // poll=1: a thread below the main thread sleeps 0.1 ms over and over (starve.c)
     uint32_t error_count;  // number of bad lines (recorded in error_line)
     uint32_t error_line[LAZ_CONTROL_MAX_LINES + 1];  // 1-based line numbers
 } laz_control;
@@ -82,7 +87,7 @@ uint32_t control_parse(const char *text, uint32_t len, laz_control *ctl);
 // The `ctl` of the last control_parse, NULL before the first: hooks.c reads the keys main.c does not hand it.
 const laz_control *control_last(void);
 
-// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang,rooms,load,fast,abort,undef,spin,uploads,irrst,jump,limits,core1,svcinfo,sdtime,gputime,wakes,mix,pixels,bigdraw,cycles,handover,origin,rewrite,misses,kbds,hot,cmdwords,scroll,align,ask) into buf;
+// The enabled hook keys of `ctl` as a comma list in fixed order (cheatword,kbd,motion,stereo,mic,home,bp,watch,sys,sys_refuse,sys_allow_at,cube,view,busy,badcall,hang,rooms,load,fast,abort,undef,spin,uploads,irrst,jump,limits,core1,svcinfo,sdtime,gputime,wakes,mix,pixels,bigdraw,cycles,handover,origin,rewrite,misses,kbds,hot,cmdwords,scroll,align,ask,flip) into buf;
 // "" when none. Returns the length, or 0 when buf is NULL or cap is too small (buf then holds "" if cap > 0).
 uint32_t control_hooks(const laz_control *ctl, char *buf, uint32_t cap);
 

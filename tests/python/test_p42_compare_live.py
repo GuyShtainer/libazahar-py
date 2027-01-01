@@ -35,7 +35,7 @@ def test_compare_shows_what_a_build_changed(host_paths: Any, tmp_path: Path, cap
         assert code == 0, capfd.readouterr()
         reports[name] = (out / "report.md").read_text()
     assert "## 1. place: 0 cells differ" in reports["shift"]
-    assert "frames drawn per 60 60 -> 5" in reports["shift"]            # 58.5: the loop lets a VBlank pass
+    assert "frames with draw calls per 60 60 -> 5" in reports["shift"]            # 58.5: the loop lets a VBlank pass
     assert "0 cells differ" not in reports["moved"] and "first at frame 1" in reports["moved"]
     side = (tmp_path / "out-moved" / "places" / "place" / "side.png").read_bytes()
     assert struct.unpack(">II", side[16:24]) == (808, 480)

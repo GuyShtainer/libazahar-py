@@ -911,6 +911,37 @@ Stereo shots equal the factor-1 shots of a 2D app except the right eye's colours
 factor 1 on the test app's 3D scene). Cost, measured on the test app's 3D scene at a loaded Mac: about 12% more frame
 time at factor 2 stereo; no RSS premium could be told from the run-to-run swing.
 
+**New pictures (`count_pictures`).** `emu.count_pictures()` starts a count of how often each screen shows something new:
+every finished frame is looked at beside the one before it, inside the emulator, without a copy into Python.
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/count") as emu:
+    emu.run(120)
+    with emu.count_pictures() as count:
+        emu.run(600)
+        print(count.frames, count.top, count.bottom)     # comparisons, new top pictures, new bottom pictures
+        print(count.longest_top, count.longest_bottom)   # (frames one picture stayed, its first frame), both 0 for none
+```
+
+`frames` is the number of comparisons: the first frame looked at is only what the next one is held against. `cuts` counts
+the loads, resets and rewinds that broke the sequence: no comparison is made across one, and frames that `back()` runs
+again count again. The numbers stay after `stop()`; one count at a time. It needs resolution factor 1 and a single copy,
+not a `Wireless` one. Without a count nothing is looked at.
+
+From the shell, `run --count-pictures` adds a line `pictures: new in N (top) and M (bottom) of K comparisons, longest
+still X (top) and Y (bottom) frames` (with `--json`, a key `pictures`).
+
+What the numbers do not say:
+- A still menu reads 0 and is no fault.
+- A blinking dot or a fade counts as new, so a frozen game with a blinking dot is not found.
+- Only the top screen's left eye and the bottom screen are looked at; the right eye is not counted.
+- A picture that is new here may come later on a console: this counts the emulator's frames, not speed on a 3DS.
+- Frames run with `step()` and frames run while saving a state are not counted.
+
+Cost, measured with the test app on a loaded Mac: 0.049 ms a frame more (4.5 %).
+
 ## 10. Savestates
 
 `save_state(path)` writes three files: the state, its meta and an SD snapshot (`<path>.sd`); it makes the parent
@@ -1583,7 +1614,8 @@ This is the order of size, on two cards, not the numbers of your card. A 1 MB re
 without it. Changing four bytes of an existing file also costs 95 ms; that case was not measured.
 
 **Many small reads: `sd` hides the fault.** By our table a read costs 100 ns a byte and nothing for being a read, so one
-of 2 KB takes 0.2 ms with `sd` and 0.9 ms without it. A program that reads in many small pieces therefore looks better
+of 2 KB costs little more than the call. Measured in the emulator with the test app, 1,000 reads of 2 KB from one open
+file took 227 ms with `sd` and 922 ms without it, on both models. A program that reads in many small pieces therefore looks better
 with the setting on. A 3DS port reported, from one console of each kind, about 29 ms a small read on an Old 3DS and 8 ms
 on a New one; the same Old console also read 2 MB from 160 scattered places in 0.78 s. These differ a lot, so measure
 your own reads on your console.
@@ -3441,6 +3473,67 @@ met, last = title.look(emu)                          # or look once
 `last` tells what differs, and is None when there is no picture yet (after a boot, a reset or a load, until a frame ran).
 Only PNGs written by libazahar are read (`shot`, `live shot`, `--laz-update`).
 
+## 12zd. Work on the SD card: `emu.card_work`
+
+What the file service was asked for since the boot, in three groups. Needs core lazpy.17; an older core raises
+`NeedsLazpyCore`.
+
+```python
+before = emu.card_work
+emu.run(600)
+work = emu.card_work - before
+print(work.sd.opens, work.sd.reads, work.sd.read_bytes)       # also .writes and .written_bytes
+print(work.romfs.reads, work.rest.reads)
+```
+
+| Group | Holds |
+|---|---|
+| `sd` | the SD card |
+| `romfs` | the app's RomFS, and also other titles' RomFS and system data |
+| `rest` | save data, extra data, ExeFS and everything else |
+
+- **Counted:** a file opened, read or written, and the bytes really moved. A read that was refused counts as a request
+  with no bytes. Requests of other programs of the emulated system count too.
+- **Not counted:** listing a folder, creating, deleting or renaming, changing a size, flushing, and links of an open
+  file.
+- A load or a reset changes nothing: the numbers are of the work this copy really did. Frames that `back()` runs again
+  count again.
+- A group minus an earlier group, or a `card_work` minus an earlier one, is the work between the two readings.
+
+`run` prints one line `card: ...` for the SD card and, when the RomFS was read, a line `card, RomFS: ...`; `speed`
+has five figures of it (section 22). `run --json` has no card figures: read `emu.card_work` from Python.
+
+**These are counts, not times.** To see what they cost on a console, multiply the reads by your own console's
+milliseconds for a read (see "Many small reads" in section 10d).
+
+## 12ze. A thread that is ready and gets no time: `emu.watch_threads`
+
+A thread of the app that is ready to run and never runs: a loop in a stronger thread that never waits, on the same
+core. Needs core lazpy.17.
+
+```python
+with emu.watch_threads(seconds=2.0) as watch:
+    emu.run(600)
+for found in watch.found:
+    print(found.tid, found.priority, found.function, "held by", found.running_tid, found.running_function)
+```
+
+It looks at the threads every 30 frames and reports a thread that stayed ready, without running once, for `seconds` of
+the emulated console. Each thread is reported once until it runs again. `found` can be read while the watch is on;
+`stop()` or the end of the block ends it. A load or a reset begins the count anew.
+
+A report has `tid`, `core`, `priority`, `seconds`, `first_frame`, `pc`, `function`, and `running_tid` with
+`running_function`: the thread that held that core (the weakest one there that was running at the look, or had run
+since the look before, and was at least as strong), or None for both when none was seen. Function names need the ELF
+(`elf=`); without it they are addresses.
+
+From the shell, `run --starved [SECONDS]` (2.0 when no number is given) prints a warning line for each such thread;
+with `--json` the key `starved` holds them. **It does not change the exit code.**
+
+What it does not find: a better thread that waits for the GPU between its turns leaves the weaker one some time, so
+nothing is reported; new pictures of `speed` (section 22) show that case. A thread that runs only rarely is not
+reported either. It does not work on a copy in a `Wireless` link.
+
 ## 12. The Gen3D mapping
 
 Rows 1-17 of docs/research/gen3d-harness-needs.md:
@@ -3957,6 +4050,8 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `disasm(target=None, count=10, *, thumb=None)` returns `Instruction`s, `backtrace(tid=None, *, limit=64)` returns `Frame`s (section 12k); `gdb_server(port=0)` returns a `GdbServer` (section 12l).
   - `reset()`: the core's own reset (section 10b); waits up to `boot_timeout`; frame counters keep counting; a shot before the next frame raises `HostError`; a failed reload raises `BootError` and ends the instance.
   - `running`, `suspended`, `resume_app()`, `close_app(frames=600)`, `set_net(mode)`; arguments `after_end=`, `home="hold"`, `net=`, `app_memory=` (section 10e).
+  - `count_pictures()`: a count of the new pictures of each screen (`frames`, `top`, `bottom`, `longest_top`, `longest_bottom`, `cuts`, `stop()`; context manager; section 9).
+  - `card_work`: the file service's counts since the boot (section 12zd); `watch_threads(seconds=2.0)`: a thread that is ready and gets no time (section 12ze).
   - `stats()`: a `Stats` snapshot. `close()`: stop the worker.
 - `Pool(n, app, root, **emulator_kwargs)`: `submit`, `map`, `close`; section 13.
 - `StateLibrary(file, app=None, folder=None, model=None, speedup=False, strict=False, times=None)` (`speedup`, `strict`, `times` and the properties of the same names: section 10d): the states of one INI file (section 10, "A library of states"; from 1.12.0; `model` and the property `model`: section 10d, from 1.14.0). `app` (a read-only `Path`); `status()` returns a tuple of `StateStatus` in file order (`name`, `shows`, `parent`, `fresh`, `why`, `path`, `picture`, `made`; `picture` and `made` are None until the state was made); `make(names=None, *, force=False, report=None)` returns a tuple of `MadeState` (`name`, `result`: `made`, `fresh`, `failed` or `skipped`, `why`, `seconds`, `picture_changed`), and `report` is called with each; `path(name, make=False)` returns the state file. `StateStatus` and `MadeState` are in `libazahar.library`; their fields are under the 1.x promise (fields may be added, none renamed or removed).
@@ -4084,15 +4179,27 @@ python -m libazahar speed LIB.ini [STATE ...] [--app FILE] [--frames 600] [--ste
 
 For each state (made first when it is old) it loads the state and plays `--frames` frames, without input or with
 `--steps`, three times: at once, 7 and 13 frames later. It prints per scene: draws, vertices, fills, copies and texture changes per frame,
-the frames the app drew per 60, the frames to the place (the frame count of the state: loading time), the frames to the
+the frames with draw calls per 60, the frames to the place (the frame count of the state: loading time), the frames to the
 text of an `until` in `--steps`, the vertices of the worst 5 frames, the host seconds (the last two are never warned
 about) and, with core lazpy.9, the busy ticks per frame of each CPU core that did anything. With core lazpy.14 it also
 prints the command words per frame and, with `--pixels`, the pixels filled per frame.
 
 `--save` writes the numbers. `--against` compares with saved ones and exits 1 when a scene **needs more**: above
-`--limit` percent and above the scene's noise (the spread of its three plays, printed for each scene; the waits themselves are not counted as noise of a text). Fewer frames drawn
-counts as more work, and so does a text that no longer comes. A file of another core, system, console, `speedup`, `strict` or `times`, or of other
+`--limit` percent and above the scene's noise (the spread of its three plays, printed for each scene; the waits themselves are not counted as noise of a text). Fewer frames with
+draw calls counts as more work, and so does a text that no longer comes. A file of another core, system, console, `speedup`, `strict` or `times`, or of other
 `--frames` or `--steps`, is refused: measure the old build again.
+
+**New pictures per 60.** `speed` also prints, for each scene, how often each screen showed a new picture per 60
+comparisons (a comparison is a frame beside the one before it, so a play of N frames has N-1), and the longest time one
+picture stayed (section 9; it costs 0.049 ms a frame, 4.5 %). `--against` exits 1 when a scene shows fewer new pictures
+than the saved one, beyond `--limit` and the noise: `fewer new pictures: slower, or stiller on purpose`. It may be on
+purpose (a screen that now stands still). The longest still picture is printed and never warned about. A still menu
+reads 0 and is no fault; a blinking dot or a fade counts as new, so a frozen game with a blinking dot is not found; the
+right eye is not counted; a picture that is new here may come later on a console.
+
+**Card work.** For each scene `speed` prints `card opens per frame`, `card reads per frame`, `card KB read per frame`,
+`RomFS reads per frame` and `card reads in the worst frame`; `--against` compares them like the other figures. With an
+older core the lines say `needs core lazpy.17`. They are counts (section 12zd).
 
 **Texture changes.** A draw counts 1 for each texture unit that is on with another texture (address, size or format)
 than the last draw that had this unit on. Every frame starts with none, so its first texture counts; fills and copies do

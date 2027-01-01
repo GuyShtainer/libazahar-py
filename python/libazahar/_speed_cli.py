@@ -125,6 +125,8 @@ def _speed_of(args: argparse.Namespace, say: Any) -> int:
                     if keys:
                         worse.append(name)
                         say(f"  MORE in {name}: {_speed.names_of(keys)}")
+                        if set(keys) & set(_speed.NEW_PICTURES):
+                            say(f"  {_speed.FEWER_PICTURES}")
                     elif found.get("cut") or old.get("cut"):
                         cut.append(name)
                     if not found.get("draws") and not old.get("draws"):

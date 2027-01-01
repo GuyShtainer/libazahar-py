@@ -30,14 +30,23 @@ FULL = 0.95                         # of FRAME_TICKS: such a core spins or is fu
 NUMBERS = (("draws", "draws per frame", 1), ("vertices", "vertices per frame", 1), ("fills", "fills per frame", 1),
            ("copies", "copies per frame", 1),
            ("texture_changes", "texture changes per frame", 1), ("words", "command words per frame", 1),
-           ("pixels", "pixels filled per frame", 1), ("drawn", "frames drawn per 60", -1),
+           ("pixels", "pixels filled per frame", 1), ("drawn", "frames with draw calls per 60", -1),
+           ("new_top", "new top pictures per 60", -1), ("new_bottom", "new bottom pictures per 60", -1),
+           ("still_top", "longest still top picture, frames", 0),
+           ("still_bottom", "longest still bottom picture, frames", 0),
+           ("card_opens", "card opens per frame", 1), ("card_reads", "card reads per frame", 1),
+           ("card_kb", "card KB read per frame", 1), ("romfs_reads", "RomFS reads per frame", 1),
+           ("worst_reads", "card reads in the worst frame", 0),
            ("to_place", "frames to the place", 1), ("to_text", "frames to the text", 1),
            ("worst5", "vertices in the worst 5 frames", 0), ("seconds", "host seconds", 0),
            *((f"busy{core}", f"busy ticks per frame on core {core}", 1) for core in range(CORES)))
 _LABEL = {key: label for key, label, _ in NUMBERS}
 # a figure that is not exact says so in numbers["marks"][key]; no entry = exact. A marked figure is never judged.
-AT_LEAST, NEEDS_CORE = "at least", "needs core lazpy.14"
-_UNCOUNTED = {"words": "command words", "pixels": "pixels filled"}
+AT_LEAST = "at least"
+_CARD = ("card_opens", "card_reads", "card_kb", "romfs_reads", "worst_reads")
+NEEDS_CORE = {"words": "needs core lazpy.14", "pixels": "needs core lazpy.14",
+              **{key: "needs core lazpy.17" for key in _CARD}}
+_UNCOUNTED = {"words": "command words", "pixels": "pixels filled", "card_opens": "card work"}
 
 Numbers = Dict[str, Any]          # key -> number or None; "marks" -> {key: mark}
 
@@ -63,6 +72,10 @@ def numbers(scene: Scene, pixels: bool = False) -> Numbers:
     out["to_text"] = scene.text_frame
     for core, ticks in enumerate(getattr(scene, "busy", None) or ()):
         out[f"busy{core}"] = ticks / scene.frames
+    shown = getattr(scene, "pictures", None)
+    if shown and shown[0]:                          # no comparison: no figure, which is not 0
+        compared, new_top, new_bottom, out["still_top"], out["still_bottom"] = shown
+        out["new_top"], out["new_bottom"] = new_top * 60 / compared, new_bottom * 60 / compared
     counts = scene.counts
     marks: Dict[str, str] = {}
     for key in ("words", "pixels"):
@@ -72,7 +85,14 @@ def numbers(scene: Scene, pixels: bool = False) -> Numbers:
         if found and None not in found:
             out[key] = sum(found) / len(found)
         else:
-            marks[key] = NEEDS_CORE
+            marks[key] = NEEDS_CORE[key]
+    card = getattr(scene, "card", None)
+    if card:
+        opens, reads, read_bytes, romfs_reads, out["worst_reads"] = card
+        out["card_opens"], out["card_reads"] = opens / scene.frames, reads / scene.frames
+        out["card_kb"], out["romfs_reads"] = read_bytes / 1024 / scene.frames, romfs_reads / scene.frames
+    elif card is not None:                          # an older core: not known, which is not 0
+        marks.update({key: NEEDS_CORE[key] for key in _CARD})
     if pixels and any(getattr(count, "not_followed", None) for count in counts or ()):
         marks["pixels"] = AT_LEAST
     if marks:
@@ -142,8 +162,9 @@ def line(now: Mapping[str, Any], before: Optional[Mapping[str, Any]] = None) -> 
 
     parts = []
     for key, label, _ in NUMBERS:
-        if (now.get("marks") or {}).get(key) == NEEDS_CORE:
-            parts.append(f"{_UNCOUNTED[key]}: {NEEDS_CORE}")
+        if key in NEEDS_CORE and (now.get("marks") or {}).get(key) == NEEDS_CORE[key]:
+            if key in _UNCOUNTED:                       # one text for the five card figures
+                parts.append(f"{_UNCOUNTED[key]}: {NEEDS_CORE[key]}")
             continue
         if now.get(key) is None and (before is None or before.get(key) is None):
             continue
@@ -171,6 +192,10 @@ def limit_line(noise: Mapping[str, Any], limit: float) -> str:
     over = ", ".join(f"{_LABEL[key]} {_value(value)}" for key, value in noise.items()
                      if value and key != "seconds" and key != "worst5")
     return f"limit {limit:g} % and over the noise ({over or 'none'})"
+
+
+NEW_PICTURES = ("new_top", "new_bottom")
+FEWER_PICTURES = "fewer new pictures: slower, or stiller on purpose"
 
 
 def names_of(keys: Iterable[str]) -> str:

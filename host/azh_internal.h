@@ -123,6 +123,10 @@ typedef struct {
     PFN_vkCmdCopyImageToBuffer CmdCopyImageToBuffer;
     PFN_vkQueueSubmit QueueSubmit;
     PFN_vkQueueWaitIdle QueueWaitIdle;
+    PFN_vkCreateFence CreateFence;
+    PFN_vkDestroyFence DestroyFence;
+    PFN_vkWaitForFences WaitForFences;
+    PFN_vkResetFences ResetFences;
 } azh_vkfn;
 
 typedef struct {
@@ -150,6 +154,12 @@ typedef struct {
     uint8_t *rgba;
     size_t rgba_cap;
     VkPhysicalDeviceMemoryProperties memprops;
+    /* ABI 20: the two picture buffers of pictures.c, their command buffers and the one fence */
+    VkBuffer pbuf[2];
+    VkDeviceMemory pmem[2];
+    void *pmap[2];
+    VkCommandBuffer pcb[2];
+    VkFence pfence;
 } azh_vk;
 
 typedef struct {
@@ -198,8 +208,10 @@ extern azh_state azh_g;
 
 /* before a reset or a state load: the core may free the image it presented last, so a shot before the next frame is
  * AZH_E_ORDER and never reads that image */
+void azh__pic_cut(void);                /* pictures.c: lands the copy under way (the image still exists), then cuts */
 static inline void azh__frame_forget(void)
 {
+    azh__pic_cut();
     azh_g.vk.img_valid = 0;
     azh_g.frame_kind = 0;
 }
@@ -210,6 +222,8 @@ int azh__sd_bind(void *core_handle);
 int azh__hot_bind(void *core_handle);
 /* ABI 19 (align.c, callstop.c): one optional export each */
 void azh__align_bind(void *core_handle);
+/* ABI 20 (cardwork.c, core lazpy.17): optional exports */
+void azh__cardwork_bind(void *core_handle);
 void azh__callstop_bind(void *core_handle);
 int azh__kbd_waiting(void);             /* 1: the software keyboard waits for an answer */
 void azh__kbd_after_frame(int64_t frame);       /* stamps the rows made in it */
@@ -317,6 +331,18 @@ int azh_vk_init(void);
 int azh_vk_readback(unsigned w, unsigned h, const uint8_t **out);
 void azh_vk_close(void);
 const struct retro_hw_render_interface_vulkan *azh_vk_iface(void);
+
+/* ABI 20: the picture copy that does not wait (vk.c). open: once, both buffers of `bytes`. copy: hands the current
+ * image to the GPU under the queue lock and returns; wait: until that copy is done (5 s at most). */
+int azh_vk_pic_open(size_t bytes);
+int azh_vk_pic_copy(int slot, unsigned w, unsigned h);
+int azh_vk_pic_wait(void);
+const uint8_t *azh_vk_pic_data(int slot);
+
+/* pictures.c (ABI 20) */
+void azh__pic_land_quiet(void);         /* lands the copy under way; an error is kept for the next run and read */
+int azh__pic_after_frame(int64_t frame);        /* after a completed frame of a batch */
+void azh__pic_drop(void);               /* close: forgets everything */
 
 /* run.c */
 int azh_run_batch_inputs(const int32_t *inputs, int32_t n, const azh_batch *b, azh_result *out);

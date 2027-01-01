@@ -1,4 +1,4 @@
-"""ctypes mirrors of host/azhost.h (ABI 18) and the layout check against ``azh_abi_layout_sized()``.
+"""ctypes mirrors of host/azhost.h (ABI 20) and the layout check against ``azh_abi_layout_sized()``.
 
 The constants below are plain module integers on purpose: ``check_layout`` reads them by name at call time, so a
 changed value is caught by its ``const.<NAME>`` row of the host's table.
@@ -79,10 +79,12 @@ AZH_TID_STOPPED = 0xFFFFFFFF
 AZH_BREAK_MAX = 64
 AZH_FAULT_LOAD = 1
 AZH_FAULT_STORE = 2
-AZH_ABI_VERSION = 19
+AZH_ABI_VERSION = 20
 AZH_HOT_STOP, AZH_HOT_START, AZH_HOT_CLEAR, AZH_HOT_HOLD, AZH_HOT_RESUME = range(5)
 # ABI 18 (core lazpy.15): scripted keyboard answers and SD card failures, azhost.h's AZH_KEY_* and AZH_SD_* blocks
 AZH_STOP_KEYBOARD = 13
+# ABI 20: new pictures per screen, azhost.h's azh_pictures
+AZH_PICTURES_STOP, AZH_PICTURES_START = range(2)
 # ABI 19 (core lazpy.16): a stop before a chosen system call, azhost.h's AZH_CALLSTOP_* and azh_break_call
 AZH_STOP_CALL = 14
 AZH_CALLSTOP_SVC, AZH_CALLSTOP_PORT, AZH_CALLSTOP_PORT_WORD, AZH_CALLSTOP_WORD = 1, 2, 3, 4
@@ -279,6 +281,24 @@ class HotInfo(ctypes.Structure):
 
     _fields_ = [("total", ctypes.c_uint64), ("rows", ctypes.c_uint64), ("on", ctypes.c_uint32),
                 ("held", ctypes.c_uint32)]
+
+
+class PicturesInfo(ctypes.Structure):
+    """azh_pictures_info (ABI 20)."""
+
+    _fields_ = [*((name, ctypes.c_int64) for name in ("compared", "new_top", "new_bottom", "still_top",
+                                                      "still_top_at", "still_bottom", "still_bottom_at")),
+                ("on", ctypes.c_int32), ("cuts", ctypes.c_int32)]
+
+
+AZH_CARD_WORK = 15                      # the numbers of azh_card_work
+AZH_RUN_SCHEDULABLE = 1                 # azh_thread_run.flags
+
+
+class ThreadRun(ctypes.Structure):
+    """azh_thread_run (ABI 20, core lazpy.17)."""
+
+    _fields_ = [("tid", ctypes.c_uint32), ("flags", ctypes.c_uint32), ("tick", ctypes.c_uint64)]
 
 
 class AlignInfo(ctypes.Structure):

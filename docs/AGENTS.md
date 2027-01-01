@@ -1,11 +1,10 @@
 # libazahar-py for agents
 
-Windowless Azahar for 3DS homebrew: inputs, screens, SD card, memory.
-First: `python -m libazahar doctor` (ends `doctor: ok`, else says what is missing).
-One sessions folder per project: `export LAZ_LIVE_DIR=$PWD/runs/live`. Short replies: `LAZ_LIVE_BRIEF=1`, exported.
-At most 2 live sessions by default, 4 copies per machine. `live stop` each one you start; `live list` lists them.
-Memory per copy (lazpy.10): about 0.9 GB, 1.7 GB after saving states; Python `free_state_buffers=True`:
-0.6, 0.75 GB.
+Windowless Azahar for 3DS homebrew.
+First: `python -m libazahar doctor` (ends `doctor: ok`, else what is missing).
+One sessions folder a project: `export LAZ_LIVE_DIR=$PWD/runs/live`. Short replies: `LAZ_LIVE_BRIEF=1`, exported.
+By default 2 live sessions, 4 copies a machine. `live stop` each you start; `live list` lists them.
+Memory a copy: 0.9 GB, 1.7 after saving states (`free_state_buffers=True`: 0.6, 0.75).
 
 ## Live tasks (each: call, **proof**, trap)
 `live(){ python -m libazahar live "$@"; }`, `A=build/app.3dsx`, `E=build/app.elf` (also takes unencrypted `.cxi`, `.cia`, `.elf`).
@@ -17,10 +16,10 @@ Memory per copy (lazpy.10): about 0.9 GB, 1.7 GB after saving states; Python `fr
 
 **Buttons and touch**
 `live do s 'press A 6; touch 160 120 6' --embed none`
-**`stopped_by` "frames", `frames` 14.** App log: start with `--log PATH` (on the SD card), then `LAZ_LIVE_BRIEF=0 live do ...`: **`log` lines that begin `sd:`**. Brief mode drops `log`.
+**`stopped_by` "frames", `frames` 14.** App log: start with `--log PATH` (on the SD card), then `LAZ_LIVE_BRIEF=0 live do ...`: **`log` lines that begin `sd:`**.
 
 **Keep it running**
-`live status s` — **`frame_total` grows only with `do`**. Idle 30 min ends it.
+`live status s`: **`frame_total` grows only with `do`**. Idle 30 min ends it.
 
 **State and restart**
 `live save-state s here.state` · `live load-state s here.state` · `live reboot s`
@@ -42,7 +41,7 @@ guess. `live backtrace s [--tid T]` (default: main, or the stopped thread); **`t
 **A crash**
 `live start c $A --elf $E --keep` · `live do c 'wait 600' --embed none`
 **exit 11, `error.class` "GuestError"** (type, address, function) **or `stopped_by` "fault" + `fault.function`,
-`fault.pc_hex`, `fault.addr`.** Log: `$LAZ_LIVE_DIR/c/host.log`. `--keep` keeps the session for `reboot`,
+`fault.pc_hex`, `fault.addr`.** Log: `$LAZ_LIVE_DIR/c/host.log`. `--keep` keeps it for `reboot`,
 `load-state`, `stop` (`where`/`peek`: exit 13; for those, `--stay` below). Without it: exit 14, reason in
 `end`. `--fault off`: bad accesses pass.
 
@@ -68,6 +67,11 @@ Same `do` to both, compare PNGs:
 - `live set s lid=closed` / `battery=1` — **`status` `lid` "closed".**
 - Read-only SD: `emu.sd_read_only(True)` (Python, not Windows); `reboot()` undoes it.
 
+**Is the screen still changing?** `emu.count_pictures()`, `run --count-pictures`: **new pictures per screen, the longest
+still one**; `speed` exits 1 on fewer. Trap: a still menu reads 0, a blinking dot counts as new.
+**lazpy.17:** card work: `emu.card_work`, `run`'s `card:` line (reads × your console's ms a read). A ready thread
+that never ran: `emu.watch_threads()`, `run --starved`.
+
 ## Ends, crashes, HOME, network (core lazpy.10)
 `live start p $A --elf $E --stay --home hold` (also `--net on|off|loopback`; `--app-memory MB`, `.3dsx` only)
 - `live do p 'wait 30'` — **reply `events`: `{"frame":1,"kind":"start",...}`.** Kinds: start, end, jump, suspend,
@@ -80,8 +84,8 @@ Same `do` to both, compare PNGs:
 - With `--stay` a program that ends: **`stopped_by` "app_ended", exit 10**; one that crashes is **"app_crashed",
   exit 11, with `crash` (`exception`, `pc_hex`, `function`)**. Memory, threads stay readable; then `reboot`/`load-state`.
 
-`--home` without `hold`: the button only. A title to jump to: `--home --installed other.cia` (not with
-`state=`). Older cores: flags exit 2, verbs 13.
+`--home` without `hold`: button only. Jump to a title: `--home --installed other.cia` (not with `state=`).
+Older cores: flags exit 2, verbs 13.
 
 ## One run, no session
 `python -m libazahar run $A --frames 120 --shot 120 --json` — **`result.stopped_by` "frames"**, paths in `result.shots`.
@@ -94,9 +98,7 @@ from libazahar import Buttons, Emulator, Touch
 with Emulator("build/app.3dsx", "work", elf="build/app.elf") as emu:
     emu.run(60, inputs=[(1, Buttons.A), (7, Buttons(0)), (10, Touch(160, 120)), (16, Touch.up)])
     print(emu.memory.read(emu.symbols["g_record"].addr, 8).hex())
-    emu.picture()                    # .top .bottom .top_changed
-    emu.run(30)
-    print(emu.picture().top_changed)
+    print(emu.picture().top_changed)  # .top .bottom
     emu.wait_until(lambda e: e.vars["g_record.frame"] >= 200, 600)   # .met, .frames
     emu.save_state("a.state")
     emu.load_state("a.state")
@@ -107,15 +109,8 @@ with Emulator("build/app.3dsx", "work", elf="build/app.elf") as emu:
     emu.run(30)
     print(emu.starts, emu.backtrace(emu.threads()[0].tid)[0].function)
 
-with Emulator("build/app.3dsx", "work2", home="hold", after_end="stay", net="off") as emu:
-    emu.run(30)
-    r = emu.do("home; wait 30")
-    print([e.kind for e in r.events], emu.suspended, emu.running.state)
-    emu.resume_app()
-    emu.set_net("loopback")
-    emu.run(10)
-    emu.do("home; wait 30")
-    print(emu.close_app().stopped_by)    # app_ended
+# HOME: Emulator(..., home="hold", after_end="stay", net="off"); emu.do("home; wait 30"), then
+# emu.suspended, emu.running.state, emu.resume_app() or emu.close_app().stopped_by ("app_ended")
 ```
 `backtrace()` default: stopped thread, else core 0's; maybe none: pass an `emu.threads()` id.
 

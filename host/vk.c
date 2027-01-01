@@ -102,6 +102,14 @@ static int load_device_command_procs(azh_vk *v)
         v->fn.QueueWaitIdle == NULL) {
         return missing("a command buffer or queue function");
     }
+    v->fn.CreateFence = (PFN_vkCreateFence)g(d, "vkCreateFence");
+    v->fn.DestroyFence = (PFN_vkDestroyFence)g(d, "vkDestroyFence");
+    v->fn.WaitForFences = (PFN_vkWaitForFences)g(d, "vkWaitForFences");
+    v->fn.ResetFences = (PFN_vkResetFences)g(d, "vkResetFences");
+    if (v->fn.CreateFence == NULL || v->fn.DestroyFence == NULL || v->fn.WaitForFences == NULL ||
+        v->fn.ResetFences == NULL) {
+        return missing("a fence function");
+    }
     return AZH_OK;
 }
 
@@ -141,9 +149,12 @@ static void cb_set_command_buffers(void *handle, uint32_t num_cmd, const VkComma
     (void)cmd;
 }
 
+/* the core calls this just before it draws into its one output image, or replaces it: a picture copy still under way
+ * must be done first (ABI 20) */
 static void cb_wait_sync_index(void *handle)
 {
     (void)handle;
+    azh__pic_land_quiet();
 }
 
 static void cb_lock_queue(void *handle)
@@ -512,15 +523,40 @@ static int pick_memory_type(const azh_vk *v, uint32_t bits, uint32_t *out)
     return azh_pick_memory_type(flags, v->memprops.memoryTypeCount, bits, out);
 }
 
-/* a host-visible buffer of at least bytes, replacing a smaller one (sizes logged) */
-static int ensure_buffer(azh_vk *v, VkDeviceSize bytes)
+/* one host-visible transfer target of `bytes`, mapped. What was made stays in *buf and *mem on an error, for the
+ * caller's free. */
+static int make_buffer(azh_vk *v, VkDeviceSize bytes, VkBuffer *buf, VkDeviceMemory *mem, void **mapped, uint32_t *type)
 {
     VkBufferCreateInfo bc = { .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = bytes,
                               .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE };
     VkMemoryRequirements mr;
     VkMemoryAllocateInfo ma = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
+
+    assert(bytes > 0 && v->fn.CreateBuffer != NULL);
+    assert(buf != NULL && mem != NULL && mapped != NULL && type != NULL);
+    if (v->fn.CreateBuffer(v->ctx.device, &bc, NULL, buf) != VK_SUCCESS) {
+        return azh_fail(AZH_E_VULKAN, "vkCreateBuffer failed");
+    }
+    v->fn.GetBufferMemoryRequirements(v->ctx.device, *buf, &mr);
+    if (pick_memory_type(v, mr.memoryTypeBits, type) != 0) {
+        return azh_fail(AZH_E_VULKAN, "no host-visible coherent memory type");
+    }
+    ma.allocationSize = mr.size;
+    ma.memoryTypeIndex = *type;
+    if (v->fn.AllocateMemory(v->ctx.device, &ma, NULL, mem) != VK_SUCCESS ||
+        v->fn.BindBufferMemory(v->ctx.device, *buf, *mem, 0) != VK_SUCCESS ||
+        v->fn.MapMemory(v->ctx.device, *mem, 0, VK_WHOLE_SIZE, 0, mapped) != VK_SUCCESS) {
+        return azh_fail(AZH_E_VULKAN, "readback buffer memory failed");
+    }
+    return AZH_OK;
+}
+
+/* a host-visible buffer of at least bytes, replacing a smaller one (sizes logged) */
+static int ensure_buffer(azh_vk *v, VkDeviceSize bytes)
+{
     uint32_t type = 0;
     VkDeviceSize old_cap;
+    int rc;
 
     assert(bytes > 0);
     assert(v->fn.CreateBuffer != NULL);
@@ -529,23 +565,13 @@ static int ensure_buffer(azh_vk *v, VkDeviceSize bytes)
     }
     old_cap = v->cap;
     free_readback_buffer(v);
-    if (v->fn.CreateBuffer(v->ctx.device, &bc, NULL, &v->buf) != VK_SUCCESS) {
-        return azh_fail(AZH_E_VULKAN, "vkCreateBuffer failed");
-    }
-    v->fn.GetBufferMemoryRequirements(v->ctx.device, v->buf, &mr);
-    if (pick_memory_type(v, mr.memoryTypeBits, &type) != 0) {
-        return azh_fail(AZH_E_VULKAN, "no host-visible coherent memory type");
+    rc = make_buffer(v, bytes, &v->buf, &v->mem, &v->mapped, &type);
+    if (rc != AZH_OK) {
+        return rc;
     }
     azh_log(AZH_LOG_INFO, "readback buffer %llu -> %llu bytes, memory type %u (flags 0x%x)",
             (unsigned long long)old_cap, (unsigned long long)bytes, type,
             (unsigned)v->memprops.memoryTypes[type].propertyFlags);
-    ma.allocationSize = mr.size;
-    ma.memoryTypeIndex = type;
-    if (v->fn.AllocateMemory(v->ctx.device, &ma, NULL, &v->mem) != VK_SUCCESS ||
-        v->fn.BindBufferMemory(v->ctx.device, v->buf, v->mem, 0) != VK_SUCCESS ||
-        v->fn.MapMemory(v->ctx.device, v->mem, 0, VK_WHOLE_SIZE, 0, &v->mapped) != VK_SUCCESS) {
-        return azh_fail(AZH_E_VULKAN, "readback buffer memory failed");
-    }
     v->cap = bytes;
     return AZH_OK;
 }
@@ -573,8 +599,9 @@ static int ensure_commands(azh_vk *v)
     return AZH_OK;
 }
 
-/* barrier, copy, barrier back; the queue is idle when this runs */
-static int record_copy(azh_vk *v, unsigned w, unsigned h)
+/* barrier, copy, barrier back into cb; with host_read also the buffer's barrier to the host (a copy that only its fence
+ * waits for) */
+static int record_copy(azh_vk *v, VkCommandBuffer cb, VkBuffer buf, unsigned w, unsigned h, int host_read)
 {
     VkCommandBufferBeginInfo bi = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
                                     .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT };
@@ -587,21 +614,30 @@ static int record_copy(azh_vk *v, unsigned w, unsigned h)
     VkBufferImageCopy rg = { .imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
                              .imageExtent = { w, h, 1 } };
 
-    assert(v->cb != VK_NULL_HANDLE && v->buf != VK_NULL_HANDLE && v->img != VK_NULL_HANDLE);
+    VkBufferMemoryBarrier hb = {
+        .sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER, .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
+        .dstAccessMask = VK_ACCESS_HOST_READ_BIT, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .buffer = buf, .size = VK_WHOLE_SIZE };
+
+    assert(cb != VK_NULL_HANDLE && buf != VK_NULL_HANDLE && v->img != VK_NULL_HANDLE);
     assert(w > 0u && h > 0u);
-    if (v->fn.ResetCommandBuffer(v->cb, 0) != VK_SUCCESS || v->fn.BeginCommandBuffer(v->cb, &bi) != VK_SUCCESS) {
+    if (v->fn.ResetCommandBuffer(cb, 0) != VK_SUCCESS || v->fn.BeginCommandBuffer(cb, &bi) != VK_SUCCESS) {
         return azh_fail(AZH_E_VULKAN, "cannot begin the readback command buffer");
     }
-    v->fn.CmdPipelineBarrier(v->cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0,
+    v->fn.CmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0,
                              NULL, 1, &br);
-    v->fn.CmdCopyImageToBuffer(v->cb, v->img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, v->buf, 1, &rg);
+    v->fn.CmdCopyImageToBuffer(cb, v->img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buf, 1, &rg);
     br.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
     br.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
     br.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     br.newLayout = v->layout;
-    v->fn.CmdPipelineBarrier(v->cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0,
+    v->fn.CmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0,
                              NULL, 1, &br);
-    if (v->fn.EndCommandBuffer(v->cb) != VK_SUCCESS) {
+    if (host_read != 0) {
+        v->fn.CmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 0, NULL, 1, &hb,
+                                 0, NULL);
+    }
+    if (v->fn.EndCommandBuffer(cb) != VK_SUCCESS) {
         return azh_fail(AZH_E_VULKAN, "vkEndCommandBuffer failed");
     }
     return AZH_OK;
@@ -700,7 +736,7 @@ int azh_vk_readback(unsigned w, unsigned h, const uint8_t **out)
         rc = ensure_rgba(v, pixels * 4u);
     }
     if (rc == AZH_OK) {
-        rc = record_copy(v, w, h);
+        rc = record_copy(v, v->cb, v->buf, w, h, 0);
     }
     if (rc == AZH_OK) {
         rc = submit_and_convert(v, pixels, swap);
@@ -712,16 +748,136 @@ int azh_vk_readback(unsigned w, unsigned h, const uint8_t **out)
     return rc;
 }
 
+/* ---------- the picture copies (ABI 20): handed to the GPU, waited for one frame later ---------- */
+
+#define PIC_WAIT_NS 5000000000ull
+
+int azh_vk_pic_open(size_t bytes)
+{
+    azh_vk *v = &azh_g.vk;
+    VkFenceCreateInfo fc = { .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+    VkCommandBufferAllocateInfo ca = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+                                       .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY, .commandBufferCount = 2 };
+    uint32_t type = 0;
+    int i;
+    int rc;
+
+    assert(azh_g.vk_ready != 0);
+    assert(bytes > 0);
+    if (v->pfence != VK_NULL_HANDLE) {
+        return AZH_OK;                          /* the size is fixed at boot: made once */
+    }
+    rc = ensure_commands(v);
+    for (i = 0; i < 2 && rc == AZH_OK; i++) {
+        if (v->pbuf[i] == VK_NULL_HANDLE) {
+            rc = make_buffer(v, (VkDeviceSize)bytes, &v->pbuf[i], &v->pmem[i], &v->pmap[i], &type);
+        }
+    }
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    ca.commandPool = v->pool;
+    if (v->pcb[0] == VK_NULL_HANDLE && v->fn.AllocateCommandBuffers(v->ctx.device, &ca, v->pcb) != VK_SUCCESS) {
+        return azh_fail(AZH_E_VULKAN, "vkAllocateCommandBuffers failed for the pictures");
+    }
+    if (v->fn.CreateFence(v->ctx.device, &fc, NULL, &v->pfence) != VK_SUCCESS) {
+        v->pfence = VK_NULL_HANDLE;
+        return azh_fail(AZH_E_VULKAN, "vkCreateFence failed");
+    }
+    azh_log(AZH_LOG_INFO, "picture buffers 2 x %zu bytes, memory type %u (flags 0x%x)", bytes, type,
+            (unsigned)v->memprops.memoryTypes[type].propertyFlags);
+    return AZH_OK;
+}
+
+/* No wait for the core's worker thread is needed here: every RendererVulkan::SwapBuffers (renderer_vulkan.cpp) ends in
+ * rasterizer.TickFrame(), which calls scheduler.WaitWorker() (vk_rasterizer.cpp), so the frame's commands are submitted
+ * before retro_run returns. Look at both lines again at a core update. */
+int azh_vk_pic_copy(int slot, unsigned w, unsigned h)
+{
+    azh_vk *v = &azh_g.vk;
+    VkSubmitInfo si = { .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1 };
+    int swap = 0;
+    int rc;
+
+    assert(slot == 0 || slot == 1);
+    assert(v->pfence != VK_NULL_HANDLE);
+    if (v->img_valid == 0 || w == 0u || h == 0u) {
+        return azh_fail(AZH_E_VULKAN, "no image has been presented yet");
+    }
+    if (format_swap(v->fmt, &swap) != 0) {      /* both channel orders compare alike; any other format is not read */
+        return azh_fail(AZH_E_VULKAN, "unsupported image format %d (only R8G8B8A8 and B8G8R8A8)", (int)v->fmt);
+    }
+    if (v->fn.ResetFences(v->ctx.device, 1, &v->pfence) != VK_SUCCESS) {
+        return azh_fail(AZH_E_VULKAN, "vkResetFences failed");
+    }
+    rc = record_copy(v, v->pcb[slot], v->pbuf[slot], w, h, 1);
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    si.pCommandBuffers = &v->pcb[slot];
+    (void)pthread_mutex_lock(&v->qmx);
+    rc = (v->fn.QueueSubmit(v->ctx.queue, 1, &si, v->pfence) == VK_SUCCESS) ? AZH_OK :
+         azh_fail(AZH_E_VULKAN, "picture copy submit failed");
+    (void)pthread_mutex_unlock(&v->qmx);
+    return rc;
+}
+
+int azh_vk_pic_wait(void)
+{
+    azh_vk *v = &azh_g.vk;
+
+    assert(v->pfence != VK_NULL_HANDLE);
+    assert(v->fn.WaitForFences != NULL);
+    return v->fn.WaitForFences(v->ctx.device, 1, &v->pfence, VK_TRUE, PIC_WAIT_NS) == VK_SUCCESS ? AZH_OK :
+           azh_fail(AZH_E_VULKAN, "a picture copy did not finish within 5 s");
+}
+
+const uint8_t *azh_vk_pic_data(int slot)
+{
+    assert(slot == 0 || slot == 1);
+    assert(azh_g.vk.pmap[slot] != NULL);
+    return azh_g.vk.pmap[slot];
+}
+
+/* the queue is idle and its mutex held */
+static void free_pictures(azh_vk *v)
+{
+    int i;
+
+    assert(v != NULL && v->fn.DestroyBuffer != NULL);
+    if (v->pfence != VK_NULL_HANDLE) {
+        v->fn.DestroyFence(v->ctx.device, v->pfence, NULL);
+        v->pfence = VK_NULL_HANDLE;
+    }
+    for (i = 0; i < 2; i++) {
+        if (v->pmap[i] != NULL) {
+            v->fn.UnmapMemory(v->ctx.device, v->pmem[i]);
+            v->pmap[i] = NULL;
+        }
+        if (v->pbuf[i] != VK_NULL_HANDLE) {
+            v->fn.DestroyBuffer(v->ctx.device, v->pbuf[i], NULL);
+            v->pbuf[i] = VK_NULL_HANDLE;
+        }
+        if (v->pmem[i] != VK_NULL_HANDLE) {
+            v->fn.FreeMemory(v->ctx.device, v->pmem[i], NULL);
+            v->pmem[i] = VK_NULL_HANDLE;
+        }
+        v->pcb[i] = VK_NULL_HANDLE;             /* freed with the pool */
+    }
+}
+
 void azh_vk_close(void)
 {
     azh_vk *v = &azh_g.vk;
 
+    azh__pic_drop();                    /* lands a copy under way while the device is still there */
     if (azh_g.vk_ready != 0) {
         (void)pthread_mutex_lock(&v->qmx);
         if (v->fn.DeviceWaitIdle != NULL) {
             (void)v->fn.DeviceWaitIdle(v->ctx.device);
         }
         free_readback_buffer(v);
+        free_pictures(v);
         if (v->pool != VK_NULL_HANDLE) {
             v->fn.DestroyCommandPool(v->ctx.device, v->pool, NULL);
             v->pool = VK_NULL_HANDLE;

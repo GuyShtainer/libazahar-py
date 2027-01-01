@@ -9,6 +9,8 @@
 #include <string.h>
 
 #include "align.h"
+#include "cardwork.h"
+#include "starve.h"
 #include "control.h"
 #include "cycles.h"
 #include "draw2d.h"
@@ -439,12 +441,15 @@ static void run_hooks(uint32_t f)
     if (g_ctl.misses == f) {
         origin_misses();
     }
+    if ((g_ctl.starve | g_ctl.poll) != 0) {
+        starve_frame(f, g_ctl.starve, g_ctl.poll);
+    }
     if ((g_ctl.sys | g_ctl.sys_allow_at) != 0) {
         sys_frame(f, g_ctl.sys, g_ctl.sys_allow_at);
     }
 }
 
-// limits, core1, svcinfo, sdtime, wakes, gputime, pixels, cycles, handover, cmdwords: measured once, before the frame loop and before the scene is set up.
+// limits, core1, svcinfo, sdtime, wakes, gputime, pixels, cycles, handover, cmdwords, reads: measured once, before the frame loop and before the scene is set up.
 static void run_measurements(void)
 {
     if (g_ctl.limits) {
@@ -477,6 +482,9 @@ static void run_measurements(void)
     if (g_ctl.handover) {
         handover_run();
     }
+    if (g_ctl.reads) {
+        reads_run(g_ctl.reads, g_ctl.reads_size);
+    }
 }
 
 static void main_loop(void)
@@ -507,7 +515,7 @@ static void main_loop(void)
         hooks_fault(f);
         leave = run_events(f, v);
         if (mode3d) {
-            scene3d_draw(f);
+            scene3d_draw(f, g_ctl.flip);
             scene3d_end();
             if (g_ctl.mix == f) {
                 mix_frame();
@@ -585,6 +593,7 @@ int main(void)
     }
     sys_stop();
     hooks_exit();
+    starve_exit();
     sdlog_close();
     free(g_heap_record);
     gfxExit();

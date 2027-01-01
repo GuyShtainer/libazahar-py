@@ -43,6 +43,23 @@ int azh_png_level(void);
 /* NULL when LAZ_PNG_LEVEL was fine or unset, else the bad text (cut at 31 bytes) for the caller's log line. */
 const char *azh_png_level_bad(void);
 
+/* picdiff.c (ABI 20): is a screen's picture new, and the counts of azh_pictures. A base is a picture with nothing
+ * before it: it is not a comparison. A still picture is counted in frames, its first one included; of two equal
+ * longest ones the first is kept. */
+typedef struct {
+    int64_t compared, new_top, new_bottom;
+    int64_t still_top, still_top_at, still_bottom, still_bottom_at;  /* the longest: frames, its first frame */
+    int64_t run_top, run_top_at, run_bottom, run_bottom_at;         /* the one that stands now */
+    int32_t cuts;
+} azh_picstate;
+/* 1 when any pixel of r differs in one of its first three bytes (byte 3 is alpha, which is not a colour here).
+ * a and b are whole frames of four bytes a pixel, stride bytes from row to row. */
+int azh_pic_rect_new(const uint8_t *a, const uint8_t *b, size_t stride, const azh_rect *r);
+void azh_pic_clear(azh_picstate *s);
+void azh_pic_base(azh_picstate *s, int64_t frame);
+void azh_pic_next(azh_picstate *s, int64_t frame, int new_top, int new_bottom);
+void azh_pic_cut(azh_picstate *s);                      /* cuts + 1; the next picture is a base again */
+
 /* watch.c (step G): guest memory and watch-list checks */
 int azh__mem_check(uint32_t addr, uint32_t len, char *err, size_t cap);      /* 0, or AZH_E_ARG with a reason */
 int azh__probe_check(uint32_t addr, uint32_t pages, char *err, size_t cap);   /* 0, or AZH_E_ARG with a reason */

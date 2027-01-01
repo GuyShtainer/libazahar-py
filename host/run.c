@@ -498,6 +498,7 @@ static int run_frames(batch_t *c)
         }
         if (rc == AZH_OK && done) {
             azh__watch_row(b, i);
+            rc = azh__pic_after_frame(azh_g.abs_frames);        /* ABI 20 */
         }
         if (rc == AZH_OK && done && i >= c->lo && i <= c->hi) {
             t_shot = now_ns();

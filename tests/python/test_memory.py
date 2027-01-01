@@ -182,7 +182,7 @@ def row_of(layout, name):
 
 def test_layout_numbers(layout):
     _abi.check_layout(layout)
-    assert layout.abi == 19 and layout.size_batch == 3620 and layout.size_result == 416
+    assert layout.abi == 20 and layout.size_batch == 3620 and layout.size_result == 416
     assert layout.n_fields == 236 and layout.map_size == 4890624
 
 

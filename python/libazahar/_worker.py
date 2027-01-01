@@ -562,6 +562,24 @@ def _op_busy(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
     return tuple(int(value) for value in out)
 
 
+def _op_card_work(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
+    out = (ctypes.c_uint64 * _abi.AZH_CARD_WORK)()
+    _host.call(lib, "azh_card_work", out)
+    return tuple(int(value) for value in out)
+
+
+def _op_thread_runs(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> List[Tuple[int, int, int]]:
+    """``(tid, flags, tick)`` of every guest thread."""
+    count, room = ctypes.c_int32(0), 0
+    rows = (_abi.ThreadRun * 1)()
+    _host.call(lib, "azh_thread_runs", rows, 0, ctypes.byref(count))
+    while count.value > room:                       # more threads than the buffer holds: ask again with room
+        room = count.value
+        rows = (_abi.ThreadRun * room)()
+        _host.call(lib, "azh_thread_runs", rows, room, ctypes.byref(count))
+    return [(int(row.tid), int(row.flags), int(row.tick)) for row in rows[:count.value]]
+
+
 def _op_cheat_count(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> int:
     return _host.call(lib, "azh_cheat_count")
 
@@ -704,6 +722,19 @@ def _op_hot_read(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[List[Tuple[in
             return found, int(info.total), bool(info.on)
 
 
+def _op_pictures(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    """Start or stop the picture count. In no history: the host's own, and a replay must not clear it."""
+    (action,) = args
+    _host.call(lib, "azh_pictures", action)
+
+
+def _op_pictures_read(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
+    """The fields of azh_pictures_info in order."""
+    info = _abi.PicturesInfo()
+    _host.call(lib, "azh_pictures_read", ctypes.byref(info))
+    return tuple(int(getattr(info, field[0])) for field in info._fields_)
+
+
 def _op_close(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     _host.call(lib, "azh_close")
 
@@ -756,13 +787,15 @@ _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "aud
         "cheat_count": _op_cheat_count, "cheat_get": _op_cheat_get, "cheat_set": _op_cheat_set,
         "calls_watch": _op_calls_watch, "draw_watch": _op_draw_watch, "draw_list": _op_draw_list, "gpu_load": _op_gpu_load,
         "cover_watch": _op_cover_watch, "cover_read": _op_cover_read, "busy": _op_busy,
+        "card_work": _op_card_work, "thread_runs": _op_thread_runs,
         "cover_ran_watch": _op_cover_ran_watch, "cover_ran_read": _op_cover_ran_read, "align": _op_align,
         "break_call": _op_break_call,
         "app_events": _op_app_events, "running": _op_running, "home_resume": _op_home_resume,
         "home_close": _op_home_close, "net_mode": _op_net_mode,
         "keyboard_answer": _op_keyboard_answer, "keyboard_clear": _op_keyboard_clear,
         "keyboard_marks": _op_keyboard_marks, "keyboard_rows": _op_keyboard_rows, "keyboard_waiting": _op_keyboard_waiting, "sd_fault": _op_sd_fault,
-        "sd_fault_state": _op_sd_fault_state, "hot": _op_hot, "hot_own": _op_hot_own, "hot_read": _op_hot_read}
+        "sd_fault_state": _op_sd_fault_state, "hot": _op_hot, "hot_own": _op_hot_own, "hot_read": _op_hot_read,
+        "pictures": _op_pictures, "pictures_read": _op_pictures_read}
 
 
 def _flush_std() -> None:

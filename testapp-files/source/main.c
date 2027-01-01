@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // files test app: a small app with a RomFS and save data, built as .cxi and .cia, for the host's tests of patches and
 // replaced files. At the start it mounts its RomFS (once, kept open), reads romfs:/a.txt and romfs:/b.txt, formats its
-// save data and writes /save.txt. Every A press reads b.txt again. It draws one clear colour.
+// save data, writes /save.txt and reads it back. Every A press reads b.txt again. It draws one clear colour.
 // Results: the global g_files (ELF symbol). k_built (ELF symbol) is the value a patch changes.
 #include <3ds.h>
 #include <fcntl.h>
@@ -76,6 +76,23 @@ static Result write_save_file(FS_Archive archive)
     return closed;
 }
 
+// A read that asks for more than the file holds: a count of bytes moved and one of bytes asked for differ here.
+static void read_save_back(void)
+{
+    static u8 back[64];
+    FS_Archive archive = 0;
+    Handle file = 0;
+    u32 got = 0;
+    if (R_FAILED(FSUSER_OpenArchive(&archive, ARCHIVE_SAVEDATA, fsMakePath(PATH_EMPTY, "")))) {
+        return;
+    }
+    if (R_SUCCEEDED(FSUSER_OpenFile(&file, archive, fsMakePath(PATH_ASCII, "/save.txt"), FS_OPEN_READ, 0))) {
+        (void)FSFILE_Read(file, &got, 0, back, sizeof back); // nothing to do with the bytes
+        (void)FSFILE_Close(file);                            // opened for reading: nothing to lose
+    }
+    (void)FSUSER_CloseArchive(archive);
+}
+
 static Result make_save(void)
 {
     const FS_Path empty = fsMakePath(PATH_EMPTY, "");
@@ -119,6 +136,7 @@ int main(void)
         read_big();
     }
     g_files.save_result = (u32)make_save();
+    read_save_back();
     while (aptMainLoop()) { // bounded by the system: ends when the app is asked to close
         hidScanInput();
         if (mounted && (hidKeysDown() & KEY_A)) {

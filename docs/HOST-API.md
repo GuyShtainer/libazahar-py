@@ -3,7 +3,7 @@
 For C users, and for anyone reading the Python layer's worker. The Python layer (`python/libazahar/`) calls this
 library through `ctypes`; `docs/USING.md` is the guide to the Python side. The promise: the host and the Python layer
 are one unit and ship together, so the layout and the Python-to-host calls are checked at load time and may change in a
-1.x release (each change bumps `AZH_ABI_VERSION`, now 18); the C promise is at source level: the names, argument orders
+1.x release (each change bumps `AZH_ABI_VERSION`, now 20); the C promise is at source level: the names, argument orders
 and meanings of the `azh_*` functions and `AZH_*` constants in `host/azhost.h` do not change in 1.x, and struct
 layouts may grow.
 
@@ -15,7 +15,7 @@ pass to `azh_open`), MoltenVK, and the headers `tools/fetch.sh` puts in `vendor/
 
 ## The ABI version and the layout
 
-`AZH_ABI_VERSION` is 19 (`host/azhost.h`). `azh_abi_layout_sized(out, size)` fills an `azh_layout` with the size of every
+`AZH_ABI_VERSION` is 20 (`host/azhost.h`). `azh_abi_layout_sized(out, size)` fills an `azh_layout` with the size of every
 struct, the map's size and offsets, and one `fields[]` row (name, offset, size) per struct member. `size` is the caller's
 own `sizeof(azh_layout)`: any other size is `AZH_E_ARG` with both sizes in the text, and nothing is written. A caller checks
 the rows against its own view at load time, as `python/libazahar/_abi.py` does, and refuses a host whose layout differs.
@@ -57,6 +57,8 @@ error.
 | `azh_mem_probe` | (ABI 7, our core) a bitmap of which 4 KiB guest pages are mapped; unmapped pages are not logged | `host/azhost.h` |
 | `azh_mic_feed` | (ABI 9) the microphone feed, raw 48 kHz mono s16le; given before `azh_boot` it makes the host answer the core's microphone request; after the boot it swaps the feed | `host/azhost.h` |
 | `azh_mic_info` | (ABI 9) samples delivered, samples due by frame count, the sampling state and the live feed bytes | `host/azhost.h` |
+| `azh_pictures` | (ABI 20) starts (and clears) or stops the count of new pictures per screen; `AZH_E_UNSUPPORTED` at a resolution factor without side-by-side stereo | `host/azhost.h` |
+| `azh_pictures_read` | (ABI 20) the comparisons, the new pictures of each screen, the longest still stretch of each and its first frame, and the cuts | `host/azhost.h` |
 | `azh_stats` | frames, wall and CPU time, peak memory, the core's name and version, whether it is our core | `host/azhost.h` |
 | `azh_regs` | (ABI 10, core lazpy.4) the 84 words of a thread's registers (r0-r15, cpsr, VFP, fpscr, fpexc, then the tid the core read); `AZH_TID_STOPPED` names the stopped thread | `host/azhost.h` |
 | `azh_set_reg` | (ABI 10, core lazpy.4) writes one register word by the index of `azh_regs`' array (0..82) | `host/azhost.h` |
@@ -96,6 +98,8 @@ error.
 | `azh_cover_watch` | (ABI 14, core lazpy.9) starts or stops noting which code runs in an address range | `host/azhost.h` |
 | `azh_cover_read` | (ABI 14, core lazpy.9) the marks of that range, one bit for each 4 bytes | `host/azhost.h` |
 | `azh_busy` | (ABI 14, core lazpy.9) the ticks in which each processor core had something to run | `host/azhost.h` |
+| `azh_card_work` | (ABI 20, core lazpy.17) opens, reads, writes and bytes of the file service: SD card, RomFS, the rest | `host/azhost.h` |
+| `azh_thread_runs` | (ABI 20, core lazpy.17) each thread's last running tick and whether it may be scheduled | `host/azhost.h` |
 | `azh_app_events` | (ABI 15, core lazpy.10) what happened to the app: started, ended, jumped, suspended, resumed, crashed | `host/azhost.h` |
 | `azh_running` | (ABI 15, core lazpy.10) the program that runs now and its state | `host/azhost.h` |
 | `azh_home_resume` | (ABI 15, core lazpy.10) goes back to the program that HOME holds | `host/azhost.h` |
