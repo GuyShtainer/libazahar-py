@@ -7,12 +7,11 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6100, second release: lane W2, the pad wired in, `stick`, protocol 19 (brief runs/p61/briefs/W2.md); tip 90185dc3, its slow tests run | .claude/worktrees/61-k2, branch 61-w2 on top of lane K2 (f659c4f9) | a193ae7283bf2a473 | runs/p61/w2/report-w2.md is written and it hands back |
 | laz-6200: review of the plan of phase 64 (plan runs/p64/phase-64.md, brief runs/p64/briefs/R.md) | writes runs/p64/review-64.md | aab79c3bb1a2c77b6 | the review is written |
 
 ## Next steps, in order
 1. laz-6300 (docs/plans/phase-63.md): V (5cdcc778) and PX (27488465) are merged; their reports runs/p63/V/report-V.md (section 6) and runs/p63/PX/report-PX.md hold the guide's text for lane W, which also exports ScreenIs and VarPlace from libazahar. Their worktrees and branches are cleared. The briefs cite the plan by line: do not shift lines in runs/p63/phase-63.md.
-2. laz-6100, second release: when W2 hands back, read its report and `git diff 54-int...61-w2`, one opus as-built review of K2 and W2 together, then merge into 54-int. Nothing of it goes into 1.20.0.
+2. laz-6100, second release: W2 has ended (report runs/p61/w2/report-w2.md). Branch 61-w2, tip 5444ed1c, holds K2, W2, the Wireless refusal and 54-int joined; 90 touched tests passed there. Start the as-built review (opus, brief runs/p61/briefs/R2.md, writes runs/p61/review-pad.md) as soon as the review of phase 64 has handed back: one expensive agent at a time. Then fixes, the not-slow suite and the live pad and Wireless tests once on the joined tree, and the merge into 54-int. Nothing of it goes into 1.20.0.
 3. laz-6300, lane W (brief runs/p63/briefs/W.md: wiring, live commands, guide, protocol 20; worktree 63-w, still to be made): starts when step 2 is merged, because it shares 9 files with 61-w2.
 4. laz-6200 (phase 64): when the review is there, one revision of runs/p64/phase-64.md (opus), move it to docs/plans/, write the briefs; lanes K (core, host, test app) and L (library files) may start then, W waits for the join of phase 63.
 5. laz-6100, release 1.20.0, all from runs/p61/rel (order of steps: REPORT.md section 4):

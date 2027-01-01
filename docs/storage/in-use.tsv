@@ -130,3 +130,5 @@ runs/p63/s0	laz-6300: step 0 of lane V, the comparison with GDB	2027-01-01	phase
 runs/p63/V	laz-6300: lane V's report and the guide text for lane W	2027-01-01	phase 63 is released
 runs/p63/PX	laz-6300: lane PX's report and the guide text for lane W	2027-01-01	phase 63 is released
 runs/p64	laz-6200: plan, review and lanes of phase 64	2027-01-01	phase 64 is released
+runs/p61/w2	laz-6100: lane W2's report and logs	2027-01-01	phase 61 is released
+runs/p61/review2	laz-6100: scratch of the as-built review of the pad	2027-01-01	phase 61 is released
