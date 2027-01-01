@@ -1,19 +1,20 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 03:13 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. 1.20.0 (laz-6100) is held: an older commit passed every install but not the legal audit; its cleaned history is ready in a scratch copy and not pushed. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
+As of: 2027-01-01 03:21 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. 1.20.0 (laz-6100) is held: an older commit passed every install but not the legal audit; its cleaned history is ready in a scratch copy and not pushed. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6100, second release: as-built review of the pad (brief runs/p61/briefs/R2.md) | reads .claude/worktrees/61-k2, writes runs/p61/review-pad.md | a783708e61d37ffa6 | the review is written |
+| laz-6100, second release: fixes after the review (brief runs/p61/briefs/F2.md) | .claude/worktrees/61-k2, branch 61-w2 | a559b4609b071e85f | runs/p61/w2/report-f2.md is written and it hands back |
+| laz-6200: the plan of phase 64 is revised, briefs K, L, W are written (brief runs/p64/briefs/V.md) | writes below runs/p64 | adb97563daaa107f8 | plan and briefs are written |
 
 ## Next steps, in order
 1. laz-6300 (docs/plans/phase-63.md): V (5cdcc778) and PX (27488465) are merged; their reports runs/p63/V/report-V.md (section 6) and runs/p63/PX/report-PX.md hold the guide's text for lane W, which also exports ScreenIs and VarPlace from libazahar. Their worktrees and branches are cleared. The briefs cite the plan by line: do not shift lines in runs/p63/phase-63.md.
-2. laz-6100, second release: W2 has ended (report runs/p61/w2/report-w2.md). Branch 61-w2, tip 5444ed1c, holds K2, W2, the Wireless refusal and 54-int joined; 90 touched tests passed there. The as-built review runs (writes runs/p61/review-pad.md). Then fixes, `sh runs/p61/joined.sh` in the background (docs, the not-slow suite, the live tests it reaches; waits for the Mac lock), and the merge into 54-int. Nothing of it goes into 1.20.0.
+2. laz-6100, second release: W2 has ended (report runs/p61/w2/report-w2.md). Branch 61-w2, tip 5444ed1c, holds K2, W2, the Wireless refusal and 54-int joined; 90 touched tests passed there. The review says GO AFTER FIXES with one blocker (runs/p61/review-pad.md): the fixes run. Then a short opus re-check of the fixes, because there was a blocker, `sh runs/p61/joined.sh` in the background (docs, the not-slow suite, the live tests it reaches; waits for the Mac lock), and the merge into 54-int. Nothing of it goes into 1.20.0.
 3. laz-6300, lane W (brief runs/p63/briefs/W.md: wiring, live commands, guide, protocol 20; worktree 63-w, still to be made): starts when step 2 is merged, because it shares 9 files with 61-w2.
-4. laz-6200 (phase 64): reviewed, ACCEPT WITH CHANGES, 7 majors with small cures (runs/p64/review-64.md). When the pad review has handed back: one opus revision (brief runs/p64/briefs/V.md, it also writes the briefs K, L, W), then the plan moves to docs/plans/ and lanes K and L start; W waits for the join of phase 63.
+4. laz-6200 (phase 64): reviewed (runs/p64/review-64.md), the revision runs. Then: copy the plan to docs/plans/phase-64.md, start lanes K (core, host, test app) and L (library files) from 54-int with the briefs in runs/p64/briefs; W waits for the join of phase 63.
 5. laz-6100, release 1.20.0, all from runs/p61/rel (order of steps: REPORT.md section 4):
    - **The history was tidied before the release. The cure: runs/p61/rel/clean-copy-release-1.20.0, tip 60bd6805, same code and files, clean-scan 0.
    - The command refused by the automatic check at 02:55 did this: put the old state files of runs/p61/rel and runs/release/v1.20.0 into runs/p61/rel/ (the old state folder), BRANCH=release-1.20.0-2 in vars.sh, a clean-scan gate in push.sh, a new word-push, rel61 on the new branch at 599c72cb (Version 1.20.0), `push.sh p1`. Do all other work first, then repeat that one call once as the last of the turn; do not do it another way.
