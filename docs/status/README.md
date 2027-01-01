@@ -1,5 +1,5 @@
 ---
-asof: 2027-01-01 20:15
+asof: 2027-01-01 20:29
 ---
 # libazahar-py status: read this first
 
@@ -12,7 +12,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 ## Next
 - Measure the values still missing on the real consoles: the program is ready and Guy allowed installing it; it waits until the consoles are free and he accepts it at the console window (laz-5600).
 - The next release, 1.22.0, has a new core (laz-6200): it counts badly aligned 64-bit atomics, which a real console may refuse, or stops at them; stops at a chosen system call; writes which source lines ran; and needs less processor time for measuring. Guy allowed publishing it if every check passes. The Mac checks passed on the release's own core and so did the fresh install on the Mac. GitHub's tests, the install on the PC and the legal check are running.
-- After that, 1.23.0: what real consoles showed and the emulator hid (laz-6700): new pictures per screen, a warning for a thread that gets no time, counts of card work. It is built, reviewed and corrected. It waits for 1.22.0, and for the cause of one red test about saved states: the test fails on both builds of the new core, so the core is built afresh next.
+- After that, 1.23.0: what real consoles showed and the emulator hid (laz-6700): new pictures per screen, a warning for a thread that gets no time, counts of card work. It is built, reviewed and corrected. It waits only for 1.22.0. The red test about saved states was a false alarm: it had loaded an old core, and on the new core it passes. The tests now look inside a core file instead of at its name.
 - Then a check of an app's sound and its free memory over time (laz-6500): both parts are built and tested on their own branches. They are joined after 1.23.0's core is in, then the command line follows.
 - pip install from PyPI: legally checked and allowed by Guy; needs his two accounts (laz-4300).
 

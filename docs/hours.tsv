@@ -1333,3 +1333,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2027-01-01	the red state test on the lazpy.17 core, looked into	phase-67	main	opus	main	build	20:12	20:15	0.07	main loop, date
 2027-01-01	legal check of 1.22.0	phase-64	ae31d9d924809f1ee	opus	consult	process	20:13	20:19	0.10	audit.ok time; start from date
 2027-01-01	the red state test explained and the tests' choice of core corrected	phase-67	main	opus	main	build	20:20	20:28	0.13	main loop, date
+2027-01-01	lessons, handoff and progress files	phase-64	main	opus	main	process	20:28	20:29	0.02	main loop, date
