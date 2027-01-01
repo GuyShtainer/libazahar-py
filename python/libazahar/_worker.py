@@ -86,6 +86,9 @@ LAZPY12_OPTIONS = tuple(times_key(name) for name in TIMES if name not in ("sd", 
 LAZPY14_OPTIONS = (times_key("draw"),)
 
 
+LAZPY16_OPTIONS = ("citra_lazpy_align_stop",)
+
+
 def _set_lazpy4_option(lib: ctypes.CDLL, key: str, value: str) -> None:
     """One boot option of our core; a core that refuses the key is a NeedsLazpyCore (AZH_E_NEEDS_LAZPY_CORE)."""
     since = "lazpy.9" if key == "citra_lazpy_speedup" else "lazpy.4"
@@ -97,6 +100,8 @@ def _set_lazpy4_option(lib: ctypes.CDLL, key: str, value: str) -> None:
         since = "lazpy.12"
     if key in LAZPY14_OPTIONS:
         since = "lazpy.14"
+    if key in LAZPY16_OPTIONS:
+        since = "lazpy.16"
     try:
         _host.call(lib, "azh_set_option", _c_str(key), _c_str(value))
     except HostCallError as exc:
@@ -527,6 +532,30 @@ def _op_cover_read(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
     return bytes(out)[:written]
 
 
+def _op_align(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
+    """``(loads, stores, addr, kind, tid)``, the words ``_atomics.bad_atomics`` takes."""
+    info = _abi.AlignInfo()
+    _host.call(lib, "azh_align", ctypes.byref(info))
+    return tuple(int(getattr(info, name)) for name, _ in info._fields_)
+
+
+def _op_break_call(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    op, kind, number, port = args
+    _host.call(lib, "azh_break_call", op, kind, number, port.encode("ascii"))
+
+
+def _op_cover_ran_watch(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    start, size = args
+    _host.call(lib, "azh_cover_ran_watch", start, size)
+
+
+def _op_cover_ran_read(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> bytes:
+    (length,) = args
+    out = (ctypes.c_uint8 * length)()
+    written = _host.call(lib, "azh_cover_ran_read", out, length)
+    return bytes(out)[:written]
+
+
 def _op_busy(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
     out = (ctypes.c_uint64 * 4)()
     _host.call(lib, "azh_busy", out)
@@ -727,6 +756,8 @@ _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "aud
         "cheat_count": _op_cheat_count, "cheat_get": _op_cheat_get, "cheat_set": _op_cheat_set,
         "calls_watch": _op_calls_watch, "draw_watch": _op_draw_watch, "draw_list": _op_draw_list, "gpu_load": _op_gpu_load,
         "cover_watch": _op_cover_watch, "cover_read": _op_cover_read, "busy": _op_busy,
+        "cover_ran_watch": _op_cover_ran_watch, "cover_ran_read": _op_cover_ran_read, "align": _op_align,
+        "break_call": _op_break_call,
         "app_events": _op_app_events, "running": _op_running, "home_resume": _op_home_resume,
         "home_close": _op_home_close, "net_mode": _op_net_mode,
         "keyboard_answer": _op_keyboard_answer, "keyboard_clear": _op_keyboard_clear,

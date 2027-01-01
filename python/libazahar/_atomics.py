@@ -31,9 +31,10 @@ def bad_atomics(words: Sequence[int]) -> BadAtomics:
     return BadAtomics(loads, stores, addr, _KINDS[kind], tid)
 
 
-def line_of(found: BadAtomics) -> Optional[str]:
-    """The one line that says what was found, None when no load and no store was bad."""
+def line_of(found: BadAtomics, stopping: bool = False) -> Optional[str]:
+    """The one line that says what was found, None when no load and no store was bad; ``stopping`` (the run has
+    ``align_stop`` on, so the place is already told) leaves out the advice at its end."""
     if not found.loads and not found.stores:
         return None
     return (f"64-bit atomics not divisible by 8: loads {found.loads}, stores {found.stores}; first a {found.kind} at "
-            f"0x{found.addr:08X} by thread {found.tid}; run again with align_stop=True for the place")
+            f"0x{found.addr:08X} by thread {found.tid}" + ("" if stopping else "; run again with align_stop=True for the place"))

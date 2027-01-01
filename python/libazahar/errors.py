@@ -299,7 +299,7 @@ class HostCallError(Exception):
         self.text = text
 
 
-STOPPED_SAVE_TEXT = ("cannot save while the guest is stopped at a breakpoint, watchpoint or step: "
+STOPPED_SAVE_TEXT = ("cannot save while the guest is stopped at a breakpoint, watchpoint, call stop or step: "
                      "continue it first with run() or step(); the stop must be read first (run() and step() return it)")
 WIRELESS_SAVE_TEXT = "this copy is in a Wireless group and a state cannot hold the link: link.close() first"
 INTERPRETER_TEXT = ("breakpoints are refused under the interpreter (citra_use_cpu_jit=disabled): run on the JIT; "
@@ -312,7 +312,8 @@ CONTROL_OPS = ("lid_set", "lid_get", "battery_set", "battery_get", "power_press"
                "tex_watch", "tex_list", "read_phys", "slider", "steps", "cycles", "cheat_count", "cheat_get", "cheat_set",
                "calls_watch", "draw_watch", "draw_list", "gpu_load", "app_events", "running", "home_resume", "home_close", "net_mode",
                "keyboard_answer", "keyboard_clear", "keyboard_rows", "keyboard_marks", "keyboard_waiting", "sd_fault", "sd_fault_state",
-               "hot", "hot_read", "hot_own")
+               "hot", "hot_read", "hot_own",
+               "align", "cover_ran_watch", "cover_ran_read")
 KEYBOARD_SAVE_MARK = "software keyboard is waiting"            # part of the host's text when it refuses a state
 _REFUSED_AT = re.compile(r"frame (\d+): ")
 
@@ -341,7 +342,7 @@ def from_code(code: int, text: str, during_start: bool = False, op: str = "") ->
         return StateError(f"{STOPPED_SAVE_TEXT} ({text})")
     if code == _abi.AZH_E_ORDER and (op in WIRELESS_OPS or op in CONTROL_OPS or _is_guest_device_order(text, op)):
         return StateError(text)
-    if code == _abi.AZH_E_UNSUPPORTED and op == "break":
+    if code == _abi.AZH_E_UNSUPPORTED and op in ("break", "break_call"):
         return ArgumentError(f"{INTERPRETER_TEXT} ({text})")
     if code == _abi.AZH_E_UNSUPPORTED and op == "watch":
         return ArgumentError(f"the watch range is not mapped in the guest ({text})")

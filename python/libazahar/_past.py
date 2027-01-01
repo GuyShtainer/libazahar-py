@@ -137,7 +137,10 @@ class Recorder:
             self._ran(journal, at, held, tuple(args), kind, payload)
         elif op == "step":
             raw = _raw_of(payload[0])
-            self._add(journal, Entry("step", at, tuple(args), held, note=payload[1], data=_stop_data(raw)))
+            if raw.stop_reason == _abi.AZH_STOP_CALL:
+                self._rewinder._break("a call stop")
+            else:
+                self._add(journal, Entry("step", at, tuple(args), held, note=payload[1], data=_stop_data(raw)))
         else:
             self._add(journal, Entry(op, at, tuple(args), held), len(args[1]) if op == "write" else 0)
         return reply
@@ -147,6 +150,9 @@ class Recorder:
             self._rewinder._break("the app exited")
             return
         raw = _raw_of(payload)
+        if raw.stop_reason == _abi.AZH_STOP_CALL:       # a replay has no call list and could not stop there again
+            self._rewinder._break("a call stop")
+            return
         stopped = _abi.STOP_NAMES.get(raw.stop_reason, str(raw.stop_reason))
         entry = Entry("run", at, args, held, raw.frames_run, raw.frame_open, stopped, data=_stop_data(raw))
         entry.note = self.note(bool(raw.frame_open))
