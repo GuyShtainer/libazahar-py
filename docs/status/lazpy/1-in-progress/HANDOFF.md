@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 02:46 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. Release 1.20.0 (laz-6100): its final commit an older commit is on GitHub's branch release-1.20.0 and in .claude/worktrees/rel61; both fresh installs passed; no tag and no release yet. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
+As of: 2027-01-01 02:51 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. Release 1.20.0 (laz-6100): its final commit an older commit is on GitHub's branch release-1.20.0 and in .claude/worktrees/rel61; both fresh installs passed; no tag and no release yet. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
@@ -9,13 +9,12 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 |---|---|---|---|
 | laz-6100: GitHub's Windows and Linux tests of an older commit, watched by ci-gate.sh (log runs/p61/rel/ci-gate.run) | GitHub, branch release-1.20.0 | main | ci.ok is written, or the log names a red job |
 | laz-6100, second release: lane W2, the pad wired in, `stick`, protocol 19 (brief runs/p61/briefs/W2.md) | .claude/worktrees/61-k2, branch 61-w2 on top of lane K2 (f659c4f9, done, not merged) | a193ae7283bf2a473 | runs/p61/w2/report-w2.md is written and it hands back |
-| laz-6100: legal audit of an older commit and its 18 files (brief runs/p61/briefs/AUDIT.md) | .claude/worktrees/rel61, read-only | a577689f46a05ee56 | runs/p61/audit-1.md is written |
 | laz-6300: lane V, variables by C name; step 0 against GDB first (brief runs/p63/briefs/V.md) | .claude/worktrees/63-v, branch 63-v | af166477f1d1340c9 | runs/p63/V/report-V.md (or its brief's name) is written, or the stop rule fires |
 | laz-6300: lane PX, stored pictures and the pytest helper (brief runs/p63/briefs/PX.md) | .claude/worktrees/63-p, branch 63-p | ad20159c1df4a399f | its report is written |
 
 ## Next steps, in order
 1. laz-6100, release 1.20.0, all from runs/p61/rel (order: REPORT.md section 4; steps up to `push.sh p2` are done, word-publish holds Guy's standing word):
-   - The legal audit says SHIPPABLE: main writes audit.ok = the line of pre.ok.
+   - **Do not publish an older commit.** The history was tidied before the release. The 18 files and the texts at HEAD are clean. The cure is a cleaned history for the same content, then host build, staging, installs, GitHub's tests and the audit again. Never force-push or delete the public branch without Guy. 54-int, 61-w2, 63-v and 63-p have the same history to tidy: clean them with the same script before any push.
    - With ci.ok, audit.ok and install.ok there: `release-all.sh` (tag, draft, public, main), then `after-public.sh`, `gh-install.sh`, `published.py '- <installs line>'`, commit.
    - `push.sh p3` also deletes the branch release-1.20.0 on GitHub: that needs his own yes, so by night push the texts only and keep the branch.
    - A red job: read it first. A new commit needs `stage.sh runs/release/v1.20.0`, `pre.sh` and `installs.sh` again, and the notes and STATUS.md already say that GitHub's tests passed.
@@ -29,6 +28,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 
 ## Waiting on Guy (only what blocks a step above)
 - (night) Delete the branch release-1.20.0 on GitHub once 1.20.0 is public? Its commits stay in main and in the tag. Holds back only the end of step 1.
+- (night) The history was tidied before the release.
 - The measuring app measure2: his yes at the guard window for n2 and for o1. The guard is in unattended mode, which asks nothing, so that mode is off for the sitting. Give him checked steps (skill RealSteps). Holds back only step 4.
 - PyPI and TestPyPI: his two accounts with a pending publisher each (steps given in the chat 2026-12-30; plan docs/plans/phase-43.md section 4). Holds back only step 5.
 - The history was tidied before the release.
