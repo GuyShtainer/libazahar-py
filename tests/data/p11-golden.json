@@ -1,9 +1,9 @@
 {
- "app_sha256": "e2f7cd8c7a7d99f0d36f27818b6973683e4cc06dbc3f5ddd1345ef0dc5345e4d",
+ "app_sha256": "4733f0fae5d6ad1eb34b5557b1ebdf03d834c03549312e4957c4c3451fb3ffc7",
  "frames": 600,
  "log": [
   "start mode=2d break_at=0 exit_at=0 ready_at=0 boot_frames=0 hooks=",
-  "f=1 v=0 s=4765431 k=00000000 tx=0 ty=0 td=0 cx=0 cy=0",
+  "f=1 v=0 s=4765447 k=00000000 tx=0 ty=0 td=0 cx=0 cy=0",
   "f=2 v=1 s=8985515 k=00000000 tx=0 ty=0 td=0 cx=0 cy=0",
   "f=3 v=2 s=13466651 k=00000000 tx=0 ty=0 td=0 cx=0 cy=0",
   "f=4 v=3 s=17947787 k=00000000 tx=0 ty=0 td=0 cx=0 cy=0",
