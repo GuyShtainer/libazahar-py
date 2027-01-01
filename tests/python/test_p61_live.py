@@ -1,5 +1,6 @@
 """Phase 61 on the real core: a live ``path @file`` moves the pad as the file says and the recipe replays it without the
-file (T9a, the released test app), and ``smooth`` gives the source-built app's own movement (T7 to T10, key ``scroll``).
+file (T9a, the released test app), ``smooth`` gives the source-built app's own movement (T7 to T10, key ``scroll``), a
+thumb bends the pad once in both modes (T4, the probe app) and a live thumb replays without one (T9).
 
 Slow: run under the Mac lock."""
 from __future__ import annotations
@@ -10,10 +11,12 @@ from typing import NamedTuple, Optional
 
 import pytest
 
+import p9_probe
 import testapp_log
 from conftest import REPO, need_source_app
-from libazahar import Buttons, Circle, Emulator, live
+from libazahar import Buttons, Circle, Emulator, Thumb, live
 from libazahar._smooth import analyse_file
+from libazahar._thumb import circle_value
 from test_live_recipe_live import do, first_difference, live_rows, replay, start
 from test_live_session_live import cli  # noqa: F401  (the fixture)
 
@@ -188,6 +191,21 @@ def test_a_live_smooth_judges_the_walk_and_a_session_may_end_with_it_on(cli, see
     still = session.smooth_stop(limit=1.0, rows=True)
     assert still["check"]["answer"] == "cannot tell" and still["exit_code"] == 1 and still["rows"] == [], still
 
+    # a thumb with a wait in it: the resting pad is not where the steps ask, and the recipe holds where it was
+    code, reply, _ = cli("live", "thumb", "s2", "--rest", "5", "-3", "--jitter", "1", "--seed", "7")
+    assert code == 0 and reply["thumb"]["rest"] == [5, -3], reply
+    do(cli, "s2", "wait 8; path circle 0 0 32767 0 20; wait 12")   # exact inputs: the mean takes frames to arrive
+    rested = live_rows(cli, "s2", tmp_path)
+    last = max(rested)
+    at_rest = [(rested[f]["cx"], rested[f]["cy"]) for f in range(last - 3, last + 1)]
+    # within 2, not 1: the next mean starts from the jittered position and is cut towards zero; (0, 0) is still out
+    assert all(abs(x - 5) <= 2 and abs(y + 3) <= 2 for x, y in at_rest), at_rest
+    code, reply, _ = cli("live", "status", "s2")
+    assert code == 0 and reply["thumb"]["seed"] == 7, reply
+    code, reply, _ = cli("live", "thumb", "s2", "off")
+    assert code == 0 and reply["thumb"] is None, reply
+    do(cli, "s2", "wait 4")
+
     do(cli, "s2", "; ".join(["touch 160 120 1"] * 40))     # a comment over a recipe line's 511 bytes
 
     reply, body, replayed = replay(cli, "s2", tmp_path)
@@ -201,3 +219,70 @@ def test_a_live_smooth_judges_the_walk_and_a_session_may_end_with_it_on(cli, see
     assert code == 0 and reply["ok"] is True, reply
     logs = [path.read_text(errors="replace") for path in (tmp_path / "live").rglob("holder.log")]
     assert logs and not any("Traceback" in text or "failed" in text for text in logs), logs
+
+
+# ---- thumb: a position is averaged once, in both modes (T4) ----
+XS = [40, 80, 40, -40, -100, -100, -50, 0, 60, 120, 154, 100, 30, -30, -90, -154, -100, -20, 50, 90]
+ASKED = [(x, -x // 2) for x in XS]                      # console units, one a frame
+REST = (3, -2)
+POLL, FRAME = 268111856 // 234, 4481136                 # ticks: between two pad reads, one screen frame
+HELD_FRAMES = 3                                         # run after the path, its last position held
+
+
+def _mean(now: int, last: int) -> int:
+    """Our mean, written out on its own: three reads one poll apart on the line from ``last`` to ``now``."""
+    reads = [now - (now - last) * ago * POLL / FRAME for ago in range(3)]
+    total = sum(int(abs(v) + 0.5) * (1 if v >= 0 else -1) for v in reads)
+    return int(total / 3)
+
+
+def _sent(exact: bool) -> list:
+    """The unit the thumb should send on each frame of the path."""
+    out, last = [], None
+    for asked in ASKED + [ASKED[-1]] * HELD_FRAMES:
+        side = [a + r for a, r in zip(asked, REST)]
+        if exact and last is not None:
+            side = [_mean(now, before) for now, before in zip(side, last)]
+        last = tuple(max(-154, min(154, v)) for v in side)
+        out.append(last)
+    return out
+
+
+def _reads(emu: Emulator, result, exact: bool) -> list:
+    """The three Circle Pad reads (0, 8 and 15 ms) of every frame of the run ``result`` but the last, which the app has
+    not logged yet with exact inputs. The app's ring counts from its own start (measured on this app): a run's first
+    frame is logged as ``first_frame - 2`` with exact inputs and one earlier without them."""
+    by = {frame.frame: frame for frame in p9_probe.read_ring(emu).frames}
+    first = result.first_frame - (2 if exact else 3)
+    return [[(s.circle_x, s.circle_y) for s in by[slot].samples] for slot in range(first, first + result.frames - 1)]
+
+
+def test_a_thumb_bends_a_position_once_in_both_modes(probe_app, lazpy3_core, workdir: Path) -> None:
+    path = [(i + 1, Circle(circle_value(x), circle_value(y))) for i, (x, y) in enumerate(ASKED)]
+    frames = len(ASKED) + HELD_FRAMES
+    with p9_probe.boot_probe(probe_app, lazpy3_core, workdir) as emu:
+        emu.run(60)
+        state = workdir / "state"
+        emu.save_state(state)
+        for exact in (False, True):
+            seen = []
+            for hook in (False, True):                  # a hook cuts the run into parts
+                emu.load_state(state)
+                emu.thumb = Thumb(rest=REST)
+                cutter = emu.on_frame(lambda _frame: None) if hook else None
+                result = emu.run(frames, inputs=path, exact_inputs=exact)
+                if cutter is not None:
+                    cutter.remove()
+                seen.append(_reads(emu, result, exact))
+            assert seen[0] == seen[1], f"exact={exact}: the cut run reads differently"
+            want = _sent(exact)[:-1]
+            if exact:                                   # every read is our mean: the core averages nothing
+                assert seen[0] == [[unit] * 3 for unit in want]
+            else:                                       # the core averages; by 15 ms the asked unit has arrived
+                assert [reads[2] for reads in seen[0]] == want
+
+        # set_input with a thumb on: the bent position, no mean
+        emu.thumb = Thumb(rest=REST)
+        emu.set_input(Buttons(0), circle=Circle(circle_value(50), circle_value(20)))
+        result = emu.run(3, exact_inputs=True)
+        assert _reads(emu, result, True)[-1] == [(53, 18)] * 3
