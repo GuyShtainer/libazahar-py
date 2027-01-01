@@ -1,5 +1,5 @@
 ---
-asof: 2027-01-01 15:39
+asof: 2027-01-01 15:44
 ---
 # libazahar-py status: read this first
 
@@ -12,7 +12,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 
 ## Next
 - Measure the values still missing on the real consoles: the program is ready and Guy allowed installing it; it waits until the consoles are free and he accepts it at the console window (laz-5600).
-- The next release, 1.20.0 (laz-6100): a stick that follows a path, and a number for how even a scrolling picture moves. The history was tidied before the release. The cleaned history with the same code is on GitHub since 08:37 under a new branch name. GitHub has built it; every check of the new files passed; it is being published on Guy's yes.
+- The next release, 1.20.0 (laz-6100): a stick that follows a path, and a number for how even a scrolling picture moves. The history was tidied before the release. The cleaned history with the same code is on GitHub since 08:37 under a new branch name. GitHub has built it; every check of the new files passed; it is public since 2027-01-01 15:43.
 - The release after it: a stick that behaves like a real, slightly worn pad, and playing back a stick recording from a console (laz-6100). Built, reviewed twice, corrected and joined; the whole test suite passed.
 - In the same release, approved by Guy in advance on 2027-01-01 (laz-6300): reading an app's variables by their C name (equal to the GDB debugger on all 1,227 values compared), stored pictures with a helper for pytest, and waiting until a variable or the picture is as wanted, also in a live session. All are built, reviewed, corrected and joined; the whole test suite passed (2,250 fast and 108 live tests, 0 failed). It waits for 1.20.0.
 - Then a new core (laz-6200): count badly aligned 64-bit atomics, which a real console may refuse, or stop at them; stop at a chosen system call; write which source lines ran. The core is built and passed its tests on the Mac, Windows and Linux; the Python part and the live commands are built and reviewed too; the fault found in the core is fixed and the whole test suite passed. It waits for 1.21.0.
