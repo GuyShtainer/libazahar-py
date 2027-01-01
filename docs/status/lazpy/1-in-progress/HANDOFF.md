@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 01:39 (main loop). 1.19.0 is public and closed; main on GitHub is eccd3d9d. Phase 61 (laz-6100, release 1.20.0): everything is built, reviewed and merged here, and the unpublished history is cleaned (0e15cf3e); the release is being made, nothing of it is pushed yet. Guy is here; the Mac and the PC are free for work.
+As of: 2027-01-01 16:08 (main loop). 1.20.0 (laz-6100) is public; this copy of the handoff is the one of that release. Work goes on for 1.21.0 on the integration branch.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
