@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 18:17 (main loop). 1.21.0 is public since 2027-01-01 18:15 (tag and main at ac05598a); its closing steps run. Guy is awake and answering.
+As of: 2027-01-01 18:30 (main loop). 1.21.0 is public since 2027-01-01 18:15 (tag and main at ac05598a); its closing steps run. Guy is awake and answering.
 This file, in worktree .claude/worktrees/54-int (branch 63-int, on the cleaned history), is the current one; the copies elsewhere are older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
@@ -9,11 +9,11 @@ This file, in worktree .claude/worktrees/54-int (branch 63-int, on the cleaned h
 |---|---|---|---|
 | laz-6300: the public 1.21.0 is checked and installed from GitHub on the Mac and the PC (after-public.sh, gh-install.sh) | .claude/worktrees/rel63; runs/p63/rel/after-public.run, gh-install.run | main | both end with rc 0 |
 | laz-6200, lane REL: the release kit and branch of 1.22.0 (brief runs/p64/briefs/REL.md) | branch release-1.22.0, .claude/worktrees/rel64; runs/p64/rel/REPORT.md | ac44ca60f928a78f6 | it hands back |
-| laz-6700, lane K2: the next core (lazpy.17): counts of card work, the warning for a thread that gets no time, a wait for the picture (brief runs/p67/briefs/K2.md) | branch 67-k2 from 3771ae6a, .claude/worktrees/67-k2; report runs/p67/K2/report-K2.md | a8921432a6b5a23f1 | it hands back |
+| laz-6700, as-built review of lanes K and K2 together, opus (brief runs/p67/briefs/R2.md) | branch 67-k2, tip 6b9f0a98 (holds 67-k); runs/p67/review-built.md | af1f94ef9b6bd7252 | it hands back |
 
 ## Next steps, in order
 1. laz-6300, close 1.21.0: when both installs are good, `python3 -I published.py '- <installs line>'` in rel63 (corrects STATUS.md), commit, `push.sh p3` (texts to main, deletes the release branch, Guy's standing "Always yes"). Then move laz-6300 and the release part of laz-6100 to done.
-2. laz-6700 (plan docs/plans/phase-67.md): lane K is done (67-k, tip 3771ae6a, report runs/p67/K/report-K.md). When lane K2 hands back, one opus review of both lanes together. 67-k and 67-k2 join nothing before 1.22.0 is cut: they carry ABI 20 for lazpy.17.
+2. laz-6700 (plan docs/plans/phase-67.md): both lanes are built (reports runs/p67/K/report-K.md, runs/p67/K2/report-K2.md). After the review: one sonnet job for its fixes, then 67-k2 waits. It joins nothing before 1.22.0 is cut: it carries ABI 20 for lazpy.17. At the join: rows for the kept folders of runs/p67/K2 in docs/storage/in-use.tsv.
 3. laz-6200, release 1.22.0 (lazpy.16, ABI 19): 64-x and 67-l are joined into 63-int since 18:16 (b2d15113). When lane REL hands back (runs/p64/rel/REPORT.md holds the order of commands), merge the last text commit of public main into rel64 and ask Guy by card before any push or publish: his yes named 1.21.0.
 4. laz-5600, consoles: Guy said yes on 2026-12-31 at 20:16 to installing the measuring app on n2 (New) and o1 (Old). Start only after the session using the consoles writes that one is free and that Guy is at the Mac; one question at a time, n2 first. Rules, calls and limits: runs/p56/measured2/RULES.md and item 5600.
 5. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
