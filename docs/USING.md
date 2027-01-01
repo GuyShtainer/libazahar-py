@@ -3030,7 +3030,7 @@ with Emulator("app.3dsx", "runs/smooth") as emu:
 any time. It is refused, as `record` is, with a picture factor other than 1 and in a
 `Wireless` link. When `record` runs too, both use the same picture of each frame.
 
-**Choosing the box.** `(x, y, width, height)` on the top screen, at least 32 x 24. Take 280 x 140 or more, or the full
+**Choosing the box.** `(x, y, width, height)` on the top screen, at least 32 x 24. Take 280 by 140 or more, or the full
 width and at least 100 high. A smaller box says `cannot tell` more often: in made-up pictures 78 of 80 even walks passed
 with 400 x 160, 50 with 200 x 100 and 34 with 128 x 96. It can also miss a jerk: with 200 x 100, about 1 jerk in 70 of
 the near ground alone went unseen (13 of 900), and none of 700 in each larger box. Put it on what scrolls, and leave a
@@ -3131,6 +3131,78 @@ python -m libazahar live smooth s1 stop --limit 1 --holds 0
 `stop` gives the summary; `--limit` adds `check` (`answer` and `reasons`) and sets the exit code, 0 for pass and 1 for
 fail or cannot tell; `stop --json` gives every row too. In Python: `session.smooth(box, small=..., max_shift=...)` and
 `session.smooth_stop(limit=..., holds=..., rows=True)`. A session that ends with smooth on keeps nothing of it.
+
+## 12za. A real pad and a thumb
+
+A script asks for exact stick positions. A real Circle Pad does not give them: it rests a few units off the middle, it
+wobbles, and it does not get as far in every direction. An app that is fine with exact numbers can still drift or walk
+unevenly on a console. A `Thumb` bends what you ask for before the guest sees it:
+
+```python
+from libazahar import Circle, Emulator, Thumb
+
+with Emulator("app.3dsx", "runs/pad") as emu:
+    emu.thumb = Thumb(rest=(5, -3), jitter=1, reach=140, seed=7)
+    emu.run(60)                                  # nothing asked: the pad rests at (5, -3) and wobbles
+    emu.run(120, inputs=[(1, Circle(32767, 0))])
+    emu.thumb = None                             # exact again
+```
+
+These numbers are `made-up`, to show the form. **We ship no numbers that claim to be a real pad**: none were measured.
+Take yours from your own console.
+
+- `rest` (x, y), `jitter` (the most a side moves by chance, each frame) and `reach` (the radius the pad gets to) are in
+  the console's own units, as an app reads them: the Circle Pad goes to 154, the C-stick to 156.
+- The same `seed` gives the same jitter on the same frame number, also when a run is cut in pieces, and after `back` or
+  `load_state`.
+- What you ask for stays what you asked: `keys`, `do` and `set_input` speak of it. `recorded_inputs()`, a rewind and a
+  live recipe hold what was sent, so they play again with no thumb and no pad file.
+- `set_input` sends the bent position of the next frame's number at once.
+- A thumb and a `Wireless` link do not go together.
+
+**Exact inputs on or off.** Without exact inputs the emulator hands the app the mean of the last three reads of the
+Circle Pad, so a change arrives over part of a frame. With exact inputs the app reads one position for the whole frame,
+and the thumb takes that mean itself. Either way a position is averaged once. To compare two builds of an app, keep
+exact inputs on.
+
+**Your own pad file.** One `[name]` per pad; every line may be left out:
+
+```ini
+[made-up]
+rest = 5 -3
+jitter = 1
+reach = 140
+seed = 7
+cstick = made-up-c      # the C-stick's own numbers; without this line it is left alone
+
+[made-up-c]
+rest = 2 0
+jitter = 1
+```
+
+```python
+emu.thumb = Thumb.read("pads.ini", "made-up")
+```
+
+**A live session** (protocol 19):
+
+```
+python -m libazahar live thumb s1 --file pads.ini --name made-up
+python -m libazahar live thumb s1 --rest 5 -3 --jitter 1 --reach 140 --seed 7
+python -m libazahar live thumb s1 off
+```
+
+`status` shows `thumb` while one is on. In Python: `session.thumb(Thumb(...))` and `session.thumb(None)`.
+
+**A recording of a real stick.** `stick` turns a console's input recording (`MCPT`, Circle Pad only) into a path file
+for `path @FILE` (section 2b), or with `--to inputs` into a script for `run --inputs` (section 4a):
+
+```
+python -m libazahar stick walk.mcpt --out walk.path
+```
+
+A recording has one entry per input scan of the app, so for an app that reads the pad every other frame add
+`--every 2`. Play it **with exact inputs and without a Thumb**: the values are what the app saw, faults included.
 
 ## 12. The Gen3D mapping
 
