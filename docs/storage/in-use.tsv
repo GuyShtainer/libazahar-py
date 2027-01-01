@@ -136,3 +136,7 @@ runs/p61/review2	laz-6100: scratch of the as-built review of the pad	2027-01-01	
 .claude/worktrees/64-l	laz-6200: lane L, three library files	2027-01-01	phase 64 is joined
 runs/p64/K	laz-6200: lane K's core trees, cores with sums, logs and report	2027-01-01	phase 64 is released; its build trees go at the lane's end
 runs/p64/L	laz-6200: lane L's report	2027-01-01	phase 64 is released
+runs/p63/W	laz-6300: lane W report	2027-01-01	phase 63 is released
+runs/p63/sim	laz-6300: dry run of the hosted job, a clone	2027-01-01	phase 63 is joined
+.claude/worktrees/63-w	laz-6300: waiting and live commands	2027-01-01	phase 63 is joined
+runs/p63/review-built	laz-6300: scripts and patch of the as-built review	2027-01-01	phase 63 is released
