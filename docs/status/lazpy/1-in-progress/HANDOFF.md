@@ -1,20 +1,24 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 01:59 (main loop). 1.19.0 is public and closed; main on GitHub is eccd3d9d. Phase 61 (laz-6100, release 1.20.0): everything is merged here; the branch release-1.20.0 is on GitHub at an older commit, no tag and no release yet. Guy sleeps since 01:50: night rules (ask nothing) until his good morning.
+As of: 2027-01-01 01:59 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. Release 1.20.0 (laz-6100) is on its last checks: the branch release-1.20.0 on GitHub is at an older commit, the checkout .claude/worktrees/rel61 two commits further (an older commit, not pushed); no tag and no release yet. Guy sleeps since 01:50: night rules (ask nothing) until his good morning.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6100: 1.20.0, release commit an older commit: staging and file check again (pre-2.run), then the fresh installs on the Mac and the PC (full suite there) | runs/p61/rel/installs.run, clone-mac.run, clone-pc.run | main | install.ok holds a mac and a pc line |
+| laz-6100: the staged files of an older commit are checked again (pre-2.run), then installed fresh on the Mac and the PC, with the full suite on the PC | runs/p61/rel/installs.run, clone-mac.run, clone-pc.run | main | install.ok holds a mac and a pc line, or a script says STOP |
 | laz-6100: GitHub's Linux test 53057167003 and Windows test 53057176346 of an older commit | GitHub, branch release-1.20.0 | main | both completed |
 | laz-6100, second release: lane W2, the pad wired in, `stick`, protocol 19 (brief runs/p61/briefs/W2.md) | .claude/worktrees/61-k2, branch 61-w2 on top of lane K2 (f659c4f9, done, not merged) | a193ae7283bf2a473 | runs/p61/w2/report-w2.md is written |
 
 ## Next steps, in order
-1. laz-6100: the order in runs/p61/rel/REPORT.md section 4. Done: 0 to 4 and 6; 5 (staging again) and 7 run. Then, all from runs/p61/rel: `bash installs.sh` (Mac clone and PC; the full suite runs once, on the PC); fill the 2 TODO(result) lines of docs/release-notes/v1.20.0.md in rel61 with what ran, commit; `push.sh p2` and `ci-gate.sh`; the agent release-legal-audit on the final commit (writes audit.ok with the "HEAD digest" line); `release-all.sh`; order 11. Guy's standing word covers push and publish once the gates pass (memory move-forward-is-not-push.md); write word-publish only after they passed and quote it there. If the automatic check refuses a step, leave it for the morning and go on with step 2.
-   `push.sh p3` also deletes the branch release-1.20.0 on GitHub: that needs his own yes, so by night push the texts and keep the branch.
-2. laz-6100, second release: when lane W2 hands back, read runs/p61/w2/report-w2.md and the diff `git diff 54-int...61-w2`, then one opus as-built review of K2 and W2 together, then merge; nothing of it goes into release-1.20.0.
+1. laz-6100, release 1.20.0, all from runs/p61/rel (order: REPORT.md section 4, steps 0 to 6 done, 7 runs):
+   - After the installs: fill the 2 TODO(result) lines of docs/release-notes/v1.20.0.md in rel61 with what ran, commit, `sh stage.sh runs/release/v1.20.0`, `sh pre.sh` (a new commit needs new files; see how runs/p60/rel did it after its own notes commit, install.ok included).
+   - Write word-publish only when the gates passed: Guy's standing word covers push and publish then, at night too (memory move-forward-is-not-push.md; quote it there). `push.sh p2`, `ci-gate.sh`.
+   - The agent release-legal-audit on the final commit (writes audit.ok with the "HEAD digest" line), then `release-all.sh`, then order 11.
+   - `push.sh p3` also deletes the branch release-1.20.0 on GitHub: that needs his own yes, so by night push the texts and keep the branch.
+   - If the automatic check refuses a step, leave it for the morning, do step 2, and repeat that call once at the end.
+2. laz-6100, second release: when lane W2 hands back, read its report and `git diff 54-int...61-w2`, one opus as-built review of K2 and W2 together, then merge. Nothing of it goes into release-1.20.0.
 3. laz-6200 (not started, needs a core change): a fault or a count for 64-bit atomics at an address that does not divide by 8; plan it for the release after 1.20.0.
 4. laz-5600, consoles: Guy said yes at 20:16 to installing the measuring app on n2 (New) and o1 (Old). n2 can be had: write to the session using the consoles, it frees the lock; o1 works again (at the HOME Menu). Start only after that session writes that Guy is at the Mac and its own app test app on n2 is done: then ask for measure2, one question at a time, n2 first. The window was open at 23:15 without Guy near and closed again at 23:22; nothing was accepted. The tool calls: n3ds_manifest_accept, then n3ds_title_install (the first install asks once more). Then, per console: live view first, install, run, copy 3ds/measure2/ to runs/p56/measured2/, tell that session and name the app in front. Read first: runs/p56/measured2/RULES.md (limits) and runs/p56/measure2/report.md (n2: -mvd then -nosvc; o1: plain then -nosvc, never -mvd).
 5. laz-4300, once Guy writes "accounts done": pypi.yml with ref v1.16.0 to TestPyPI, an install from there on the Mac and the PC, then PyPI (Guy presses Approve). Compare each upload with runs/p43/v1.16.0/src/dist.
