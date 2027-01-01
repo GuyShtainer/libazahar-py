@@ -10,6 +10,8 @@ into our own `azahar_lazpy_libretro.dylib`.
 `219d743a1e698101fe1ab8bef43e6563126c3c27`, the unified source tarball URL, its size and sha256, and `LAZPY_REV=17`.
 `core/PIN-nokeys` (the build's default) is the same pin with our stripped source asset as the tarball.
 The tarball is verified (size and sha256) before anything is unpacked; a present file that fails is refused and kept.
+At a core update, check that `RendererVulkan::SwapBuffers` still ends in `rasterizer.TickFrame()` and that
+`TickFrame` still calls `scheduler.WaitWorker()`: the host's picture copy and shot count on it (`azh_vk_pic_copy`, `host/vk.c`).
 
 ## Patches (`core/patches/`, applied in name order with `patch -p1 --fuzz 0`; each assumes the ones before it)
 

@@ -789,6 +789,9 @@ int azh_vk_pic_open(size_t bytes)
     return AZH_OK;
 }
 
+/* No wait for the core's worker thread is needed here: every RendererVulkan::SwapBuffers (renderer_vulkan.cpp) ends in
+ * rasterizer.TickFrame(), which calls scheduler.WaitWorker() (vk_rasterizer.cpp), so the frame's commands are submitted
+ * before retro_run returns. Look at both lines again at a core update. */
 int azh_vk_pic_copy(int slot, unsigned w, unsigned h)
 {
     azh_vk *v = &azh_g.vk;

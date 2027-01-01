@@ -2509,7 +2509,7 @@ class Emulator:
     @property
     def card_work(self) -> _card.CardWork:
         """Opens, reads, writes and bytes that the file service was asked for since the boot, by group: ``sd``, ``romfs``
-        and ``rest``. The difference of two readings is ``later - earlier``. A load changes nothing, and frames that
+        and ``rest``. The difference of two readings is ``later - earlier``. A load or a reset changes nothing, and frames that
         ``back()`` runs again count again. Requests of other programs count too. They are counts, not times.
         NeedsLazpyCore on a core before lazpy.17."""
         return _card.of(self._control("card_work"))

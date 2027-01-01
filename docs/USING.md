@@ -922,7 +922,7 @@ with Emulator("app.3dsx", "runs/count") as emu:
     with emu.count_pictures() as count:
         emu.run(600)
         print(count.frames, count.top, count.bottom)     # comparisons, new top pictures, new bottom pictures
-        print(count.longest_top, count.longest_bottom)   # (frames one picture stayed, its first frame), or None
+        print(count.longest_top, count.longest_bottom)   # (frames one picture stayed, its first frame), both 0 for none
 ```
 
 `frames` is the number of comparisons: the first frame looked at is only what the next one is held against. `cuts` counts
@@ -3496,11 +3496,12 @@ print(work.romfs.reads, work.rest.reads)
   with no bytes. Requests of other programs of the emulated system count too.
 - **Not counted:** listing a folder, creating, deleting or renaming, changing a size, flushing, and links of an open
   file.
-- A load changes nothing: the numbers are of the work this copy really did. Frames that `back()` runs again count again.
+- A load or a reset changes nothing: the numbers are of the work this copy really did. Frames that `back()` runs again
+  count again.
 - A group minus an earlier group, or a `card_work` minus an earlier one, is the work between the two readings.
 
 `run` prints one line `card: ...` for the SD card and, when the RomFS was read, a line `card, RomFS: ...`; `speed`
-has five figures of it (section 22).
+has five figures of it (section 22). `run --json` has no card figures: read `emu.card_work` from Python.
 
 **These are counts, not times.** To see what they cost on a console, multiply the reads by your own console's
 milliseconds for a read (see "Many small reads" in section 10d).
@@ -3522,8 +3523,9 @@ the emulated console. Each thread is reported once until it runs again. `found` 
 `stop()` or the end of the block ends it. A load or a reset begins the count anew.
 
 A report has `tid`, `core`, `priority`, `seconds`, `first_frame`, `pc`, `function`, and `running_tid` with
-`running_function`: the thread that held that core at the look (the weakest one there that wanted it and was at least
-as strong), or None for both when none was seen. Function names need the ELF (`elf=`); without it they are addresses.
+`running_function`: the thread that held that core (the weakest one there that was running at the look, or had run
+since the look before, and was at least as strong), or None for both when none was seen. Function names need the ELF
+(`elf=`); without it they are addresses.
 
 From the shell, `run --starved [SECONDS]` (2.0 when no number is given) prints a warning line for each such thread;
 with `--json` the key `starved` holds them. **It does not change the exit code.**

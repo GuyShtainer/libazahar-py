@@ -691,7 +691,8 @@ def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: 
         print(f"domain {row['name']} base={row['base']:#010x} size={row['size']:#x}")
     for found in getattr(args, "starved_found", ()):
         print(_starved.warning(found))
-    for line in _card.lines(getattr(args, "card_found", None)):
+    card = _card.lines(getattr(args, "card_found", None))
+    for line in card:
         print(line)
     if saved is not None:
         print(f"saved k={saved.k} frame={saved.frame_total} path={saved.path}")
@@ -700,7 +701,8 @@ def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: 
     print(f"workdir: {workdir}")
     if getattr(args, "count_pictures", False):
         print(_pictures_line(args.pictures_found))
-        print(NOT_CONSOLE_SPEED)
+        if NOT_CONSOLE_SPEED not in card:                   # the sentence once
+            print(NOT_CONSOLE_SPEED)
 
 
 def _report_failure(args: argparse.Namespace, exc: BaseException, workdir: Optional[Path]) -> int:
@@ -1046,7 +1048,7 @@ def build_parser() -> argparse.ArgumentParser:
                      help="say at the end how many new pictures each screen showed and the longest still one (USING 9)")
     run.add_argument("--starved", type=_seconds, nargs="?", const=_starved.SECONDS, metavar="SECONDS",
                      help="warn about a thread of the app that is ready to run and gets no time for SECONDS of the "
-                          "console (default 2; USING 9; core lazpy.17)")
+                          "console (default 2; USING 12ze; core lazpy.17)")
     run.add_argument("--motion", action="store_true",
                      help="let the guest read the script's accel and gyro fields (citra_enable_motion=enabled; USING 6b)")
     run.add_argument("--model", choices=("old", "new"), help="the console: an Old or a New 3DS (Emulator(model=))")

@@ -9,7 +9,7 @@ from ._pace import NOT_CONSOLE_SPEED
 
 
 class CardGroup(NamedTuple):
-    """One group's counts since the boot. ``read_bytes`` and ``written_bytes`` are the bytes really moved; a read that
+    """One group's counts since the boot; a load or a reset changes nothing. ``read_bytes`` and ``written_bytes`` are the bytes really moved; a read that
     was refused counts as a request with none. The difference of two readings is ``later - earlier``."""
 
     opens: int
