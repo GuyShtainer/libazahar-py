@@ -22,6 +22,7 @@ The roadmap and the first phase's plan are reviewed and revised; the phase then 
 - 2027-01-01 02:38 Review (opus, 02:34 to 02:38): ACCEPT WITH CHANGES, no blockers, 8 majors, 14 minors, runs/p63/review-63.md. The planner revises and writes the lane briefs.
 - 2027-01-01 02:45 Lessons of this block: headless-host-run-lessons.md, "The last texts before a release's installs, and planning a variable reader".
 - 2027-01-01 02:46 Revision done (opus, 02:38 to 02:45): all 22 findings taken, 7 tests. Lanes V and PX (sonnet) started.
+- 2027-01-01 18:31 Done: 1.21.0 is public (v1.21.0 and its 18 files at ac05598a). It installs from GitHub on the Mac and the PC up to the quickstart (runs/p63/rel/gh-install.run, rc 0), GitHub's live test and its Linux test of the published files passed (run 53164593061), the closing texts are on main (a12ca598) and release-1.21.0 is deleted on GitHub.
 
 ## Pointers
 - Plan section: `docs/plans/phase-63.md`, `docs/plans/roadmap-7.md` (the briefs cite the copies in runs/p63 by line)

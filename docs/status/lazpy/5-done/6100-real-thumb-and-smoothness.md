@@ -28,6 +28,7 @@ Set by the phase's plan (one opus plan, one review loop) before anything is buil
 - 2026-12-31 23:47 1.19.0 is public, so this is the next phase. The planner started (opus, a82f9a9db760d54df) on `runs/p61/briefs/P.md`; it writes `runs/p61/phase-61.md`.
 - 2026-12-31 23:58 The plan is written (23:47 to 23:54, 181 lines); its riskiest bet is that one shift number can be trusted on a real 3D scene, which step 0 measures first. One fresh opus review runs since 23:55 (a367f78cbc532a242) and writes `runs/p61/review-61.md`.
 - 2027-01-01 00:03 Review (23:55 to 00:02): ACCEPT WITH CHANGES, runs/p61/review-61.md: 2 blockers (the pad profile only), 9 major, 14 minor. The stick path can start at once; the smoothness part waits for step 0's verdict; the pad profile and the console recordings are the second release. The planner revises (a82f9a9db760d54df) and writes the briefs K.md and S0.md. Three questions on pad scans, pictures a second and movement by time went to the asking project; nothing waits for them.
+- 2027-01-01 18:31 Done: 1.21.0 is public (v1.21.0 and its 18 files at ac05598a). It installs from GitHub on the Mac and the PC up to the quickstart (runs/p63/rel/gh-install.run, rc 0), GitHub's live test and its Linux test of the published files passed (run 53164593061), the closing texts are on main (a12ca598) and release-1.21.0 is deleted on GitHub. The worn pad and the stick recording shipped in it, smooth motion and stick paths in 1.20.0.
 
 ## Pointers
 - Plan section: docs/plans/phase-61.md (revised after its review)
