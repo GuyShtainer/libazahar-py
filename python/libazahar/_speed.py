@@ -30,7 +30,10 @@ FULL = 0.95                         # of FRAME_TICKS: such a core spins or is fu
 NUMBERS = (("draws", "draws per frame", 1), ("vertices", "vertices per frame", 1), ("fills", "fills per frame", 1),
            ("copies", "copies per frame", 1),
            ("texture_changes", "texture changes per frame", 1), ("words", "command words per frame", 1),
-           ("pixels", "pixels filled per frame", 1), ("drawn", "frames drawn per 60", -1),
+           ("pixels", "pixels filled per frame", 1), ("drawn", "frames with draw calls per 60", -1),
+           ("new_top", "new top pictures per 60", -1), ("new_bottom", "new bottom pictures per 60", -1),
+           ("still_top", "longest still top picture, frames", 0),
+           ("still_bottom", "longest still bottom picture, frames", 0),
            ("to_place", "frames to the place", 1), ("to_text", "frames to the text", 1),
            ("worst5", "vertices in the worst 5 frames", 0), ("seconds", "host seconds", 0),
            *((f"busy{core}", f"busy ticks per frame on core {core}", 1) for core in range(CORES)))
@@ -63,6 +66,10 @@ def numbers(scene: Scene, pixels: bool = False) -> Numbers:
     out["to_text"] = scene.text_frame
     for core, ticks in enumerate(getattr(scene, "busy", None) or ()):
         out[f"busy{core}"] = ticks / scene.frames
+    shown = getattr(scene, "pictures", None)
+    if shown and shown[0]:                          # no comparison: no figure, which is not 0
+        compared, new_top, new_bottom, out["still_top"], out["still_bottom"] = shown
+        out["new_top"], out["new_bottom"] = new_top * 60 / compared, new_bottom * 60 / compared
     counts = scene.counts
     marks: Dict[str, str] = {}
     for key in ("words", "pixels"):
@@ -171,6 +178,10 @@ def limit_line(noise: Mapping[str, Any], limit: float) -> str:
     over = ", ".join(f"{_LABEL[key]} {_value(value)}" for key, value in noise.items()
                      if value and key != "seconds" and key != "worst5")
     return f"limit {limit:g} % and over the noise ({over or 'none'})"
+
+
+NEW_PICTURES = ("new_top", "new_bottom")
+FEWER_PICTURES = "fewer new pictures: slower, or stiller on purpose"
 
 
 def names_of(keys: Iterable[str]) -> str:

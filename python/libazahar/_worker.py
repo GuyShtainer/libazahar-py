@@ -704,6 +704,19 @@ def _op_hot_read(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[List[Tuple[in
             return found, int(info.total), bool(info.on)
 
 
+def _op_pictures(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
+    """Start or stop the picture count. In no history: the host's own, and a replay must not clear it."""
+    (action,) = args
+    _host.call(lib, "azh_pictures", action)
+
+
+def _op_pictures_read(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
+    """The fields of azh_pictures_info in order."""
+    info = _abi.PicturesInfo()
+    _host.call(lib, "azh_pictures_read", ctypes.byref(info))
+    return tuple(int(getattr(info, field[0])) for field in info._fields_)
+
+
 def _op_close(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> None:
     _host.call(lib, "azh_close")
 
@@ -762,7 +775,8 @@ _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "aud
         "home_close": _op_home_close, "net_mode": _op_net_mode,
         "keyboard_answer": _op_keyboard_answer, "keyboard_clear": _op_keyboard_clear,
         "keyboard_marks": _op_keyboard_marks, "keyboard_rows": _op_keyboard_rows, "keyboard_waiting": _op_keyboard_waiting, "sd_fault": _op_sd_fault,
-        "sd_fault_state": _op_sd_fault_state, "hot": _op_hot, "hot_own": _op_hot_own, "hot_read": _op_hot_read}
+        "sd_fault_state": _op_sd_fault_state, "hot": _op_hot, "hot_own": _op_hot_own, "hot_read": _op_hot_read,
+        "pictures": _op_pictures, "pictures_read": _op_pictures_read}
 
 
 def _flush_std() -> None:

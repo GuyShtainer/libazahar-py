@@ -17,7 +17,7 @@ from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
 from . import (_abi, _appfile, _args, _calls, _cfg, _cheats, _controls, _cover, _hot, _inject, _keyboard, _install, _links, _model, _net_router, _pace, _paths, _past,
-               _rewind, _sdfault, _slots, _split, _wav, elf as _elf, images)
+               _rewind, _sdfault, _shown, _slots, _split, _wav, elf as _elf, images)
 from ._client import FREE_STATE_BUFFERS, Wait, WorkerClient, reap_process
 from ._live_sd import check_rel
 from ._live_steps import compile_steps
@@ -605,6 +605,7 @@ class Emulator:
     # what this worker was told: a keyboard script, an SD fault, counting by function (:meth:`_forget_switches`)
     _used_keyboard = _used_sd = _used_hot = _hot_on = _hot_held = False
     _hot_frames = 0
+    _counting: Optional[_shown.PictureCount] = None      # the running count_pictures()
 
     def __init__(self, app: Union[str, Path], workdir: Union[str, Path], *, sd_seed: Union[str, Path, None] = None,
                  state: Union[str, Path, None] = None, core: Union[str, Path, None] = None, options: Options = None,
@@ -2341,6 +2342,7 @@ class Emulator:
         self._used_keyboard = self._used_sd = self._used_hot = False
         self._hot_on = self._hot_held = False
         self._hot_frames = 0
+        self._counting = None
 
     def _count_frames(self, frames: int) -> None:
         """Frames that ran while ``hot`` counted: what its ticks a frame divide by."""
@@ -2555,6 +2557,13 @@ class Emulator:
         """Where the time goes: ``start()``, ``stop()``, ``table()``, ``save()``. Needs ``elf=``, the CPU JIT and core
         lazpy.15. StateError in a Wireless link; allowed inside a callback."""
         return _hot.Hot(self)
+
+    def count_pictures(self) -> _shown.PictureCount:
+        """Count from here on how many new pictures each screen shows, and the longest stretch in which one stayed the
+        same, until ``stop()`` or the end of the ``with`` block (docs/USING.md 9). No picture is handed to Python.
+        StateError in a Wireless link, inside a callback and while a count runs; ArgumentError at a resolution factor
+        without side-by-side stereo."""
+        return _shown.start(self)
 
     @property
     def cheats(self) -> _controls.Cheats:

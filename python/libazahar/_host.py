@@ -96,6 +96,8 @@ _PROTOTYPES = {
     "azh_sd_fault_state": (_C.c_int, [_C.POINTER(_C.c_int32), _C.POINTER(_C.c_uint64), _C.POINTER(_C.c_int32)]),
     "azh_hot": (_C.c_int, [_C.c_int32]),
     "azh_hot_read": (_C.c_int, [_C.c_uint64, _C.POINTER(_abi.HotRow), _C.c_int32, _C.POINTER(_abi.HotInfo)]),
+    "azh_pictures": (_C.c_int, [_C.c_int32]),
+    "azh_pictures_read": (_C.c_int, [_C.POINTER(_abi.PicturesInfo)]),
     "azh_error": (_C.c_char_p, []),
 }
 
