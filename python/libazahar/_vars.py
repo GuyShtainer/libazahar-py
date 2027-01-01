@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, List, NamedTuple, Optional, Tuple
 
 from ._dwarf import Member, Type, Types
 from .elf import NoSymbolTable
-from .errors import ArgumentError
+from .errors import ArgumentError, GuestMemoryError
 
 if TYPE_CHECKING:
     from .emulator import Emulator
@@ -80,7 +80,7 @@ class Vars:
         if size > _WHOLE:
             raise ArgumentError(f"{path}: {size} bytes, more than {_WHOLE}; read its elements or fields one by one, "
                                 "or use emu.memory.read at emu.vars.at(path)")
-        data = self._emu.memory.read(spot.addr, size) if size else b""
+        data = self._read(spot.addr, size, path) if size else b""
         return self._decode(spot.type, data, path, 0)
 
     def __setitem__(self, path: str, value: Any) -> None:
@@ -156,7 +156,15 @@ class Vars:
         target = kind.element
         if target.kind in ("void", "function", "other"):
             raise ArgumentError(f"{path}: {kind.name} cannot be followed: {target.why or 'it points to no data'}")
-        return _Spot(int.from_bytes(self._emu.memory.read(spot.addr, 4), "little"), target)
+        addr = int.from_bytes(self._read(spot.addr, 4, path), "little")
+        if not addr:                                    # an index or a field behind it could reach mapped memory
+            raise GuestMemoryError(f"{path}: a {kind.name} in it is null")
+        return _Spot(addr, target)
+
+    def _read(self, addr: int, length: int, path: str) -> bytes:
+        if addr + length > 1 << 32:                     # only a wild pointer leads there: memory that is not there
+            raise GuestMemoryError(f"{path}: no memory at {addr:#x}", addr, length)
+        return self._emu.memory.read(addr, length)
 
     def _element(self, spot: _Spot, index: int, path: str) -> _Spot:
         kind = spot.type
@@ -199,7 +207,7 @@ class Vars:
     def _bits(self, spot: _Spot, path: str) -> Any:
         member, kind = spot.field, spot.type
         assert member is not None
-        data = self._emu.memory.read(spot.addr, (member.bit_offset + member.bit_size + 7) // 8)
+        data = self._read(spot.addr, (member.bit_offset + member.bit_size + 7) // 8, path)
         value = (int.from_bytes(data, "little") >> member.bit_offset) & ((1 << member.bit_size) - 1)
         return self._number(kind, value, member.bit_size, path)
 
@@ -256,7 +264,17 @@ class Vars:
             found[name] = self._decode(inner, data[offset:offset + size], f"{path}.{name}", depth + 1)
         return found
 
-    def _encode(self, kind: Type, value: Any, path: str) -> bytes:
+    def _stored(self, spot: _Spot, value: Any, path: str) -> Any:
+        """``value`` as the variable at ``spot`` can hold it (a ``float`` has 32 bits); ArgumentError when it cannot."""
+        data = self._encode(spot.type, value, path, spot.field.bit_size if spot.field is not None else 0)
+        if spot.type.kind != "float":
+            return value
+        value = self._decode(spot.type, data, path, 0)
+        if value != value:
+            raise ArgumentError(f"{path}: nan is equal to nothing")
+        return value
+
+    def _encode(self, kind: Type, value: Any, path: str, bits: int = 0) -> bytes:
         size = self._size(kind, path)
         if kind.kind == "float":
             if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -271,7 +289,7 @@ class Vars:
             value = kind.names[value]
         if not isinstance(value, int):
             raise ArgumentError(f"{path} is a {kind.name}: {value!r} is not an integer")
-        bits = 8 * size
+        bits = bits or 8 * size
         low, high = (-(1 << (bits - 1)), (1 << (bits - 1)) - 1) if kind.signed else (0, (1 << bits) - 1)
         if kind.kind == "bool":
             low, high = 0, 1

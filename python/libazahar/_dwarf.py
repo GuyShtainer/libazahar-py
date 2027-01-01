@@ -187,7 +187,7 @@ class Types:
 
     def find(self, name: str, file: str = "") -> Variable:
         """The variable ``name``, of the file whose path ends in ``file`` when given. ArgumentError when there is no
-        such variable, it has no address, or the name stands for several."""
+        such variable, it has no address, or the name stands for several, also when only one of them has an address."""
         entries = self.variables().get(name, [])
         if file:
             entries = [v for v in entries if v.file == file or v.file.endswith("/" + file)]
@@ -196,20 +196,27 @@ class Types:
         placed = [v for v in entries if v.addr is not None]
         if not placed:
             raise self._error(f"{name} has no address: {entries[0].why}")
-        if len({v.addr for v in placed}) > 1:
-            choices = ", ".join(f"{end}:{name}" for end in _endings([v.file for v in placed]))
-            raise self._error(f"{name} stands for {len(placed)} variables; say which: {choices}")
-        return placed[0]
+        paths = self._paths(name, entries)
+        if name not in paths:
+            gone = "".join(f"; the one of {v.file} has no address: {v.why}" for v in entries if v.addr is None)
+            raise self._error(f"{name} stands for {len(entries)} variables; say which: {', '.join(paths)}{gone}")
+        return paths[name]
+
+    @staticmethod
+    def _paths(name: str, entries: List[Variable]) -> Dict[str, Variable]:
+        """The ones of ``entries`` that have an address, by what ``find`` takes: the bare name only when no other file
+        has a variable of that name, also none that the compiler removed."""
+        placed = [v for v in entries if v.addr is not None]
+        if len(placed) == len(entries) and len({v.addr for v in placed}) == 1:
+            return {name: placed[0]}
+        return {f"{end}:{name}": v for end, v in zip(_endings([v.file for v in entries]), entries)
+                if v.addr is not None}
 
     def names(self) -> List[str]:
         """Every variable that has an address; ``file:name`` for the ones whose name stands for several."""
         found: List[str] = []
         for name, entries in self.variables().items():
-            placed = [v for v in entries if v.addr is not None]
-            if len({v.addr for v in placed}) == 1:
-                found.append(name)
-            elif placed:
-                found.extend(f"{end}:{name}" for end in _endings([v.file for v in placed]))
+            found.extend(self._paths(name, entries))
         return sorted(found)
 
     def _missing(self, name: str, file: str) -> str:

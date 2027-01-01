@@ -124,15 +124,20 @@ def wait_until(emu: "Emulator", check: Check, frames: int, *, every: int = 1, **
 
 
 # ---- the condition of a live session ----
-def value_type(emu: "Emulator", path: str) -> Any:
-    """The type at ``path``, found without reading guest memory (every pointer reads as 0), so that a wrong path or
-    value is refused before a frame runs, also where a pointer is not set up yet."""
+def _blind(emu: "Emulator", path: str) -> Tuple[Vars, Any]:
+    """``(variables, place)`` of ``path``, found without reading guest memory (every pointer reads as 0x01010101), so
+    that a wrong path or value is refused before a frame runs, also where a pointer is not set up yet."""
     real = emu.vars
     real._load()
     blind = Vars(SimpleNamespace(_code_map=emu._code_map,       # type: ignore[arg-type]
-                                 memory=SimpleNamespace(read=lambda addr, length: bytes(length))))
+                                 memory=SimpleNamespace(read=lambda addr, length: b"\1" * length)))
     blind._code, blind._types = real._code, real._types
-    return blind._spot(path).type
+    return blind, blind._spot(path)
+
+
+def value_type(emu: "Emulator", path: str) -> Any:
+    """The type at ``path``, found without reading guest memory."""
+    return _blind(emu, path)[1].type
 
 
 def parse_value(text: str, kind: Any) -> Any:
@@ -162,7 +167,8 @@ def var_condition(emu: "Emulator", text: str) -> Tuple[Callable[["Emulator"], bo
     if found is None:
         raise ArgumentError(f"{text!r} is not a condition: PATH OP VALUE, with OP one of {' '.join(_OPS)}")
     path, op, word = found.groups()
-    wanted = parse_value(word, value_type(emu, path))
+    blind, spot = _blind(emu, path)
+    wanted = blind._stored(spot, parse_value(word, spot.type), path)
     seen: list = [None]
 
     def check(emulator: "Emulator") -> bool:

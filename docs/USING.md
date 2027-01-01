@@ -3229,12 +3229,13 @@ addr, size, type = emu.vars.at("g_ctl.rooms")   # for watch=, freeze, watchpoint
 
 What comes back: a number, `bool` or `float`; an enum as an `int` whose text is its name; a pointer as its address; a
 `char` array as `bytes` up to the first zero; another array as a list; a struct or union as a dict (a whole array or
-struct up to 64 KB). If two files have a static of one name, the bare name is refused and the error lists the choices;
-where the file names are equal too, a longer end of the path is listed and taken.
+struct up to 64 KB). A C `float` has 32 bits, so one that was set to 0.1 is not `== 0.1` in Python: compare with `<` and
+`>`. If two files have a static of one name, the bare name is refused and the error lists the choices, also when the
+compiler removed one of them; where the file names are equal too, a longer end of the path is listed and taken.
 
 You can write one number, `bool`, `float`, enum (number or name) or pointer. A value out of range, a struct, an array or a
 bit field is an `ArgumentError` and nothing is written. To write those, use `emu.memory.write` at `emu.vars.at(PATH).addr`
-(for a bit field, `at` gives the bytes that hold it).
+(for a bit field, `at` gives the bytes that hold it). A write to a `const` variable is not refused.
 
 Limits:
 - Values are those between two frames. An app in the middle of a change shows half of it.
@@ -3246,7 +3247,8 @@ Limits:
 - An array with no length (`x[]`) can be indexed, not read whole. C++ references and pointers to members are not read.
 - DWARF 4 and 5 (devkitARM's `-g`). Type units, split debug files (`-gsplit-dwarf`) and zstd-packed sections are not read.
 - A struct that a file only declares is looked up in the other files, and refused if they do not agree.
-- An ELF that changed since the boot is refused: start the app again.
+- An ELF that changed since the boot is refused: start the app again. An ELF of another build than the app is not
+  noticed: its addresses are then wrong.
 
 ### Wait until something holds: `wait_until`
 
@@ -3260,12 +3262,14 @@ emu.wait_until(check, 600, inputs=[(1, Buttons.A)])               # any option o
 ```
 
 The condition is a function of the emulator (true means met) or a `ScreenIs` (12zc). It is looked at before the first
-frame, then every `every` frames counted from where the wait starts, and after the last frame, all in one `run`. The
+frame, then every `every` frames counted from where the wait starts, and after frame `frames`, all in one `run` (a run
+that something else ends early, such as a breakpoint, gets no look there). The
 reply is `Waited(met, frames, result, last)`: `met` (also the truth of the reply), the frames that ran, the
-`RunResult` (None when it held at once) and the last value or comparison. Never met is not an error.
+`RunResult` (None when it held at once) and the last value or comparison. Never met is not an error. When it holds at
+once nothing runs, so a wrong `inputs` is then not reported either.
 
-- A `GuestMemoryError` in the function means "not yet" (a pointer that is not set up); `last` then holds its text. Every
-  other exception ends the wait and is raised.
+- A `GuestMemoryError` in the function means "not yet" (a pointer that is null or wild); `last` then holds its text.
+  Every other exception ends the wait and is raised.
 - With `every` above 1 a condition that is true only between two looks is missed.
 - Values are those between two frames.
 - A look at a picture copies both screens: about 0.7 ms on an Apple Silicon Mac. With `every=1` the run is also cut at
@@ -3289,9 +3293,11 @@ python -m libazahar live wait-until s1 600 --picture title.png --box 0,0,200,40 
 ```
 
 - `var` answers `value` (an enum also `name`), `type`, `addr_hex` and `size`. `--set` takes a whole number (also `0x`),
-  a float, `true`, `false` or an enum's name. The recipe cannot replay a write: it says so and counts as incomplete.
-- `--var` is `"PATH OP VALUE"`, with `==`, `!=`, `<`, `<=`, `>` or `>=` and a value as for `--set`. A wrong path or value
-  is refused (exit 2) before a frame runs.
+  a float, `true`, `false` or an enum's name; write a negative one as `--set=-0x10`. The recipe cannot replay a write:
+  it says so and counts as incomplete.
+- `--var` is `"PATH OP VALUE"`, with `==`, `!=`, `<`, `<=`, `>` or `>=` and a value as for `--set`. A wrong path, or a
+  value the variable cannot hold, is refused (exit 2) before a frame runs. For a C `float` the value is rounded to 32
+  bits first, so `g_speed==0.1` holds when the app set 0.1.
 - `--picture` takes `--screen top|bottom`, `--box X,Y,W,H`, `--max-delta` and `--max-pixels`, as `ScreenIs` does.
 - `wait-until` answers `met`, `frames`, `last` and what a `do` answers. Not met is `ok` false and exit 1. The recipe
   gets one `wait` of the frames that ran (none when the condition held at once), so a replay needs no condition.
@@ -3312,7 +3318,7 @@ Say what to boot in your ini file (`pytest.ini`, `pyproject.toml`, ...). Paths a
 ```ini
 [pytest]
 laz_app = build/game.3dsx
-laz_elf = build/game.elf      # optional: names for emu.memory
+laz_elf = build/game.elf      # optional: for emu.vars, and names for emu.memory
 laz_states = states.ini       # optional: a state library
 laz_pictures = pictures       # the default
 laz_failures = laz-failures   # the default
@@ -3343,8 +3349,9 @@ def test_second_room(emu, screen_is):
   `--laz-update=failing` also replaces the ones that differ. Both list what they wrote at the end. Look at the pictures
   before you keep them. Without the switch nothing is written there.
 - **When a test fails**, `laz-failures/<test>/` gets both screens and the last 200 lines of `host.log`; for a picture
-  also the wanted one, the found one and the differing pixels in white (with numpy). The report names the folder. A new
-  failure of the same test replaces it.
+  also the wanted one, the found one and the differing pixels in white (with numpy), also of a `screen_is` failure that
+  the test caught itself before it failed; two picture names that differ only in characters a file name cannot hold
+  share one file. The report names the folder. A new failure of the same test replaces it.
 
 **`ScreenIs`** is the same comparison without pytest, and what `wait_until` takes:
 
