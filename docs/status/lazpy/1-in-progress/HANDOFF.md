@@ -1,14 +1,13 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 20:16 (main loop). 1.21.0 is public and closed (main at a12ca598); 1.22.0 is in its last checks. Guy is awake and answering.
+As of: 2027-01-01 20:20 (main loop). 1.21.0 is public and closed (main at a12ca598); 1.22.0 is in its last checks. Guy is awake and answering.
 This file, in worktree .claude/worktrees/54-int (branch 63-int), is the current one; the copies elsewhere are older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6200: release 1.22.0, last checks: GitHub's tests, fresh installs on the Mac and the PC; chain.sh publishes by itself (the owner's yes is in word-publish) once all pass and audit.ok is there | .claude/worktrees/rel64 (branch release-1.22.0 at c01b0fa6, pushed); runs/p64/rel/chain.run, ci-gate.run, installs.run | main | chain.run ends with "final rc" or "STOP" |
-| laz-6200: the legal check of 1.22.0 (brief runs/p64/briefs/AUDIT.md) | report runs/p64/audit-1.md; runs/p64/rel/audit.ok only when shippable | ae31d9d924809f1ee | it hands back |
+| laz-6200: release 1.22.0, last checks: GitHub's tests, fresh installs on the Mac and the PC; chain.sh publishes by itself (the owner's yes is in word-publish) once all pass; the legal check has passed (audit.ok, runs/p64/audit-1.md) | .claude/worktrees/rel64 (branch release-1.22.0 at c01b0fa6, pushed); runs/p64/rel/chain.run, ci-gate.run, installs.run | main | chain.run ends with "final rc" or "STOP" |
 | laz-6700: lazpy.17 built afresh from 67-k2, then the saved-state test on it (runs/p67/S/build.sh) | runs/p67/S/core, cores/fresh.dylib; logs build.log, fresh.log | main | it prints "test rc" |
 
 ## Next steps, in order
