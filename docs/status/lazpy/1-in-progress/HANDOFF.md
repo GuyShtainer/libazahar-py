@@ -1,20 +1,19 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 02:58 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. 1.20.0 (laz-6100) is held: an older commit passed every install but not the legal audit; its cleaned history is ready in a scratch copy and not pushed. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
+As of: 2027-01-01 03:02 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. 1.20.0 (laz-6100) is held: an older commit passed every install but not the legal audit; its cleaned history is ready in a scratch copy and not pushed. Guy sleeps since 01:50: night rules (ask nothing) until his good morning. About 02:25 he approved the next features in advance (laz-6300).
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
 | laz-6100, second release: lane W2, the pad wired in, `stick`, protocol 19 (brief runs/p61/briefs/W2.md); tip 90185dc3, its slow tests run | .claude/worktrees/61-k2, branch 61-w2 on top of lane K2 (f659c4f9) | a193ae7283bf2a473 | runs/p61/w2/report-w2.md is written and it hands back |
-| laz-6300: lane PX, stored pictures and the pytest helper (brief runs/p63/briefs/PX.md); tip 4b8f3fd4 | .claude/worktrees/63-p, branch 63-p | ad20159c1df4a399f | its report is written |
 | laz-6200: the plan of phase 64, the next core (brief runs/p64/briefs/P.md) | writes runs/p64/phase-64.md | a2deb797e1a3b5537 | the plan is written |
 
 ## Next steps, in order
-1. laz-6300 (docs/plans/phase-63.md): V is merged (5cdcc778; report runs/p63/V/report-V.md, section 6 is the guide's text for lane W). When PX hands back: read its report, merge 63-p, then run the new tests of both lanes once on the joined tree. The briefs cite the plan by line: do not shift lines in runs/p63/phase-63.md.
+1. laz-6300 (docs/plans/phase-63.md): V (5cdcc778) and PX (27488465) are merged; their reports runs/p63/V/report-V.md (section 6) and runs/p63/PX/report-PX.md hold the guide's text for lane W, which also exports ScreenIs and VarPlace from libazahar. Their worktrees 63-v and 63-p can be cleared. The briefs cite the plan by line: do not shift lines in runs/p63/phase-63.md.
 2. laz-6100, second release: when W2 hands back, read its report and `git diff 54-int...61-w2`, one opus as-built review of K2 and W2 together, then merge into 54-int. Nothing of it goes into 1.20.0.
-3. laz-6300, lane W (brief runs/p63/briefs/W.md: wiring, live commands, guide, protocol 20; worktree 63-w, still to be made): starts when steps 1 and 2 are merged, because it shares 9 files with 61-w2.
+3. laz-6300, lane W (brief runs/p63/briefs/W.md: wiring, live commands, guide, protocol 20; worktree 63-w, still to be made): starts when step 2 is merged, because it shares 9 files with 61-w2.
 4. laz-6200 (phase 64): when the plan is there, one opus review, a revision, then the lanes that may start before the pad release.
 5. laz-6100, release 1.20.0, all from runs/p61/rel (order of steps: REPORT.md section 4):
    - **The history was tidied before the release. The cure: runs/p61/rel/clean-copy-release-1.20.0, tip 60bd6805, same code and files, clean-scan 0.
