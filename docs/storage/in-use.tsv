@@ -144,3 +144,4 @@ runs/p64/W	laz-6200: lane W report and logs	2027-01-01	lazpy.16 is released
 .claude/worktrees/64-w	laz-6200: the next core joined with its wiring	2027-01-01	lazpy.16 is released
 runs/p63/rel	laz-6300: draft notes of 1.21.0	2027-01-01	1.21.0 is public
 runs/p63/push	laz-6300: push check of phase 63	2027-01-01	1.21.0 is public
+runs/p64/review-built	laz-6200: scripts and patch of the as-built review	2027-01-01	lazpy.16 is released

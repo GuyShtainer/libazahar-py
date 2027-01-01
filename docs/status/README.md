@@ -1,5 +1,5 @@
 ---
-asof: 2027-01-01 06:25
+asof: 2027-01-01 06:52
 ---
 # libazahar-py status: read this first
 
@@ -15,7 +15,7 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 - The next release, 1.20.0 (laz-6100), asked for by one of our 3DS ports: a stick that follows a path, and a number for how even a scrolling picture moves. It is held. The history was tidied before the release. A cleaned history with the same code is ready; it has to be pushed under a new branch name, and the builds, installs, GitHub's tests and the legal check run again on it.
 - The release after it: a stick that behaves like a real, slightly worn pad, and playing back a stick recording from a console (laz-6100). Built, reviewed twice, corrected and joined; the whole test suite passed.
 - In the same release, approved by Guy in advance on 2027-01-01 (laz-6300): reading an app's variables by their C name (equal to the GDB debugger on all 1,227 values compared), stored pictures with a helper for pytest, and waiting until a variable or the picture is as wanted, also in a live session. All are built, reviewed, corrected and joined; the whole test suite passed (2,250 fast and 108 live tests, 0 failed). It waits for 1.20.0.
-- Then a new core (laz-6200): count badly aligned 64-bit atomics, which a real console may refuse, or stop at them; stop at a chosen system call; write which source lines ran. The core is built and passed its tests on the Mac, Windows and Linux; the Python part and the live commands are being built.
+- Then a new core (laz-6200): count badly aligned 64-bit atomics, which a real console may refuse, or stop at them; stop at a chosen system call; write which source lines ran. The core is built and passed its tests on the Mac, Windows and Linux; the Python part and the live commands are built too, and one review of the whole is running.
 - pip install from PyPI: legally checked and allowed by Guy; needs his two accounts (laz-4300).
 
 ## Features
