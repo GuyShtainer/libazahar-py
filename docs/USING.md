@@ -121,7 +121,7 @@ copied and keeps the rest of `sys/` (it refuses an SD folder that is a symlink).
 
 ## 2a. The command line
 
-`python -m libazahar --help` lists these commands (`doctor`, `run`, `info`, `make-test-tag`, `fetch`, `live`, `states`, and `compare`, `speed`, `hunt` and `reached`, sections 21, 22, 10c and 12w), and each has its own `--help`. Nothing here needs more than the
+`python -m libazahar --help` lists these commands (`doctor`, `run`, `info`, `make-test-tag`, `fetch`, `live`, `states`, `sound` (section 12zg), and `compare`, `speed`, `hunt` and `reached`, sections 21, 22, 10c and 12w), and each has its own `--help`. Nothing here needs more than the
 standard library. The package declares no console script, so use `python -m libazahar`.
 
 `python -m libazahar doctor` prints the OS, Python, the host library (path and ABI number), the core (path), the slots
@@ -3534,6 +3534,92 @@ What it does not find: a better thread that waits for the GPU between its turns 
 nothing is reported; new pictures of `speed` (section 22) show that case. A thread that runs only rarely is not
 reported either. It does not work on a copy in a `Wireless` link.
 
+## 12zf. Free memory: `emu.memory_use`, `emu.watch_memory`
+
+How much heap (`malloc`), linear memory (`linearAlloc`) and VRAM (`vramAlloc`) the app has in use, now and over a
+long run. Needs the app's ELF (`elf=`) and our core. **It reads the lists of libctru and of its C library, by their
+names in the app's ELF. 'Keeps rising' is a leak or a cache that is not full yet: play the same round again and again,
+and longer.**
+
+```python
+from libazahar import Buttons, Emulator
+
+with Emulator("app.3dsx", "work", elf="app.elf") as emu:
+    emu.run(60)
+    use = emu.memory_use()
+    print(use.heap.used, use.linear.free, use.vram.largest)      # bytes
+    rounds = [(1, Buttons.A), (2, Buttons(0))]                   # your inputs that play one round
+    with emu.watch_memory(every=60) as watch:                    # a look every 60 frames
+        for _ in range(12):
+            emu.run(600, inputs=rounds)
+    found = watch.result
+    print(found.heap.trend, found.heap.per_minute)
+    print(found.check(limit=0))                                  # pass, fail or cannot tell
+```
+
+- `memory_use()` returns a `MemoryUse`: `heap`, `linear`, `vram`, each with `total`, `used`, `free`, `largest` (the
+  largest free piece) and `at_least` (a list too long to read whole). For linear memory and VRAM the last three
+  figures and `used` are None when the list of free pieces is empty: never used, or no byte free.
+- `watch_memory(every=60)` returns a watch; `result` can be read while it is on, `stop()` or the end of the block
+  ends it. A load or a reset begins a new series (`restarted` counts them). A look that cannot be trusted is left
+  out (`skipped`); over a quarter left out is "cannot tell".
+- The `trend` of `heap` and of `linear` is "steady", "rose, then flattened", "keeps rising" or "cannot tell" (VRAM has
+  no trend). With fewer than 30 looks or 3,600 frames (about a minute) it is "cannot tell". `per_minute` is bytes a
+  minute over the second half.
+- **steady = less than 16 KB more in this run, and no more than about 1 KB in each sixth of it.**
+- `check(limit=0)`: "fail" when one keeps rising by more than `limit` bytes a minute; "cannot tell" when one of the
+  two cannot be told; else "pass".
+- An allocator of your own inside one big block: the whole block counts as used.
+- The place of a leak is not named. Next: a break at `malloc` with a list of the callers (section 12d).
+- Without the ELF, or with a C library made for small size, the call raises `StateError` and says why. It is also
+  refused inside a callback; `watch_memory` also in a `Wireless` link (`memory_use()` between runs works there).
+
+From the shell, `run --free-memory` (give `--elf`) prints the figures and the trend after the run; `--json` has them
+under `free_memory`. **It does not change the exit code.** `speed --elf` adds the heap and linear memory used at the
+end of each piece to its figures (section 22).
+
+## 12zg. Sound: `run(audio=True)`, `sound()`, the `sound` command
+
+Silence, clipping and gaps in the app's sound. **It judges the sound the emulator made. It does not say that a console
+plays it without gaps.** **It does not find clicks: in the samples, a drum or a note that starts hard looks the same
+as a click.**
+
+```python
+r = emu.run(1200, audio=True)
+s = r.sound()
+print(s.silent, s.longest_silence, s.clipped, s.clipped_share, s.gaps)
+print(s.check())                                   # only a run silent from end to end fails
+print(s.check(silence=2.0, clipped=0, gaps=0))     # your limits
+```
+
+```sh
+python -m libazahar sound FILE.wav [--silence S] [--clipped N] [--gaps N] [--json]     # exit 1: fail or cannot tell
+```
+
+- **Silent:** both channels within 8 of zero. **Clipped:** 3 or more samples in a row at 32767 or -32768 in one
+  channel; `clipped=N` counts places. **Gap:** 32 or more quiet pairs, at most 0.5 s, with sound before and after and
+  a level over 300 in the 32 samples before.
+- Places are seconds and samples of sound. They have frames only when the run's samples fit all its frames (within two
+  frames' worth): a run that begins before the sound library starts has none, and a WAV never has.
+- `libazahar.sound_of([r1, r2])` joins runs that follow each other. One minute of sound is 7.9 MB.
+- No samples at all is "cannot tell": the app's sound library never started (it needs `3ds/dspfirm.cdc` on the SD card).
+- **A sound that is right can be full of gaps:** the test app's short notes with rests give 73 gaps in 19 seconds, so
+  give `gaps=N` only for a sound that should not stop.
+- **Voice by voice:** `emu.voices.stems()` (section 12s) writes one WAV a voice; run `sound` on each. A voice that
+  runs dry under others leaves no zeros in the mix. One stem is full of hard ends, so its gaps are only a list to look
+  at.
+- **A live session:** `live do NAME STEPS --audio` saves a WAV; then `python -m libazahar sound` on it.
+
+### What the emulator hides from a console
+
+| on a console | here |
+|---|---|
+| the sound chip's program can come late and drop frames (`ndspGetDroppedFrames`) | its step is set by the emulated clock, never late (`S/audio_core/hle/hle.cpp:49,473`); the count is always 0 |
+| an app too slow to refill in time makes a gap | the same gap appears, a silent block of 160 samples added at its end, but the app's work can be cheaper here. **No gap here is no proof; a gap here is worth a look.** A slowed processor, `times=`, and sounds that stop on purpose make gaps too |
+| too loud is clipped softly by default (`NDSP_CLIP_SOFT`), with a limiter and a compressor | cut hard at 16 bits, none of the two. Too loud here is too loud there, but sounds different |
+| sample rates are changed by a better filter | by straight lines between samples |
+| memory not flushed from the cache plays old data | not seen here |
+
 ## 12. The Gen3D mapping
 
 Rows 1-17 of docs/research/gen3d-harness-needs.md:
@@ -4022,6 +4108,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup, log_runs)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0). `speedup`, `strict` and `times` (`"sd"`, `"calls"`, `"cpu"`, `"draw"`, or several of them): section 10d, fixed at boot. `log_runs=False` leaves out the line of each full batch in `host.log` (section 7); None (the default) leaves `LAZ_LOG_RUNS` as it is.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
+  - `memory_use()` returns a `MemoryUse`; `watch_memory(every=60)` returns a watch with `result` (a `MemoryResult`) and `stop()` (section 12zf); they need `elf=`.
   - `vars`: the app's variables by their C names (`vars[path]`, `vars[path] = value`, `at(path)`, `names(pattern)`); `wait_until(check, frames, *, every=1, **run_options)` returns a `Waited` (section 12zb).
   - `do(text, *, audio=False, exact_inputs=False, stop_on_fault=False)`: run the step language of `live do` and return a `RunResult` (section 2b; from 1.11.0).
   - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`. `run` and `run_until` take `camera=` (items `(frame, picture)` or `(frame, picture, which)`) and `nfc=` (items `(frame, tag)`): changes made before those frames of the batch, None for black or for taking the tag off.
@@ -4058,7 +4145,8 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
 - `Wireless(copies, *, step=1)`: a local wireless link between 2 to 8 open copies; `Wireless.open(app, workdirs, *, each, step, **emulator_kwargs)` boots and joins them. `copies`, `run(frames, *, inputs, shots, timeout)` (`inputs` and `shots` are dicts keyed by copy; `timeout` is as in `Emulator.run`), `close()`; context manager; needs core lazpy.5 (section 12g).
 - `WirelessResult`: what one `Wireless.run` did: `frames` (whole steps), `stopped_by`, `stopped` (a copy's index or None), `packets` (a tuple of `(frame, copy, bytes)` in delivery order, `copy` the sender), `shots` (`shots[copy][frame]` is a `Shot`).
 - `Buttons`: the button bits (libctru names plus `UP`, `DOWN`, `LEFT`, `RIGHT`); a value is the whole held mask. `Touch(x, y)` and `Touch.up`: the touch point; `Circle(x, y)`: the circle pad; `CStick(x, y)`: the C-stick; `Motion(accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z)`: accelerometer in milli-g (lying flat `accel_z=-1000`, the default) and gyroscope in milli-degrees per second, held until changed, reaches the guest only with `Emulator(motion=True)`; the accel is exact, the gyro is scaled by the core from the host's frame time (section 6b); `MemoryFault`: `addr`, `pc` (approximate), `kind`, `size`, `frame`, `count`. `Buttons.HOME` (`1 << 12`) needs `Emulator(home=True)`.
-- `RunResult`: what one batch did (`frames`, `stopped_by`, `first_frame`, `last_frame`, `frame_total`, `vblanks`, `wall_s` in seconds, `message`, `shots`, `watch`, `frame_open` (1 when a debug stop ended the batch inside frame `frames + 1`, else 0), `fault` (a `MemoryFault` or None), `stop` (a `StopInfo` on a breakpoint, watchpoint or thread-switch stop, else None), `audio` and `audio_rate` (section 12b; `audio` is not compared)). `"callback"`, `"closed"` and `"interrupt"` are new (section 7). New `stopped_by` values may be added; callers must accept unknown ones.
+- `RunResult`: what one batch did (`frames`, `stopped_by`, `first_frame`, `last_frame`, `frame_total`, `vblanks`, `wall_s` in seconds, `message`, `shots`, `watch`, `frame_open` (1 when a debug stop ended the batch inside frame `frames + 1`, else 0), `fault` (a `MemoryFault` or None), `stop` (a `StopInfo` on a breakpoint, watchpoint or thread-switch stop, else None), `audio` and `audio_rate` (section 12b; `audio` is not compared)); `sound()` returns the `SoundResult` of that audio (section 12zg). `"callback"`, `"closed"` and `"interrupt"` are new (section 7). New `stopped_by` values may be added; callers must accept unknown ones.
+- `MemoryUse`, `MemoryResult`: what `memory_use` and a memory watch give (section 12zf). `SoundResult`: what `sound()` and `libazahar.sound_of(results)` give (section 12zg).
 - `Shot`: `frame` (batch frame), `top` and `bottom` (`Path`), `frame_total` (frames since boot), `right` (`Path` of the right eye under `stereo=True`, else None).
 - `WatchRow`: one row of a watch list: `frame`, `status`, `data` (one `bytes` per entry), and `u32(entry, word)`.
 - `title_info(app)` returns a `TitleInfo` (`path`, `kind` 3dsx/cia/ncch/ncsd, `short_title`, `long_title`, `publisher`, `title_id`, `product_code`; `as_dict()`) read from the file alone, no boot (section 2a "info"). `Emulator.title` gives the same for the running app.
@@ -4174,7 +4262,7 @@ by their source history, should look the same (`docs/research/hunt-trial.md`).
 ```
 python -m libazahar speed LIB.ini [STATE ...] [--app FILE] [--frames 600] [--steps FILE]
                           [--save FILE] [--against FILE] [--limit 5] [--model old|new] [--speedup] [--strict] [--times NAMES]
-                          [--pixels]
+                          [--pixels] [--elf APP.elf]
 ```
 
 For each state (made first when it is old) it loads the state and plays `--frames` frames, without input or with
@@ -4206,6 +4294,9 @@ than the last draw that had this unit on. Every frame starts with none, so its f
 not count. Not seen: a texture that is replaced before any draw uses it, new contents at the same address, and a changed
 filter or wrap mode. A scene file (`Scene.to_json`) written by this version cannot be read by 1.18.0; this version
 reads older ones, where the figure is not known.
+
+**Memory used** (`--elf APP.elf`, the ELF of the app that runs). Adds `heap used KB` and `linear memory used KB` at the end
+of each scene's piece, and `--against` compares them like the other figures (section 12zf).
 
 **Command words.** The words of the GPU's command lists as far as they are read: up to where a list ends, stops or jumps
 to another; the rest of a list after a jump is not counted. Not seen: how long a word takes, and memory fills and

@@ -122,3 +122,6 @@ test_p61_live.py::test_a_thumb_bends_a_position_once_in_both_modes => ^needs_cor
 # phase 64: no lazpy core on the runner
 test_p64_core_live.py::* => ^needs LAZ_CORE \(a lazpy core\)$
 test_p64_live.py::* => ^needs LAZ_CORE \(a lazpy core\)$
+test_p65_memory_live.py::* => ^needs .*testapp-tone\.(3dsx|elf): run make testapp-tone
+test_p65_sound_live.py::* => ^needs .*testapp-tone\.(3dsx|elf): run make testapp-tone
+test_p65_wiring_live.py::* => ^needs .*testapp-tone\.(3dsx|elf): run make testapp-tone

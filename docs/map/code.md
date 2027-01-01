@@ -9,7 +9,7 @@
 - `testapp/`: the 3DS test app (libctru, GPLv3): corner markers, per-frame log, `control.txt` events, 2D/3D, busy
   boot; builds `build/testapp.3dsx`; `testapp/README.md`.
 - `testapp-tone/`: a second 3DS test app (GPLv3): a 440 Hz tone from frame 60, for the audio capture test; `make
-  testapp-tone` builds `build/testapp-tone.3dsx`; `testapp-tone/README.md`.
+  testapp-tone` builds `build/testapp-tone.3dsx`; `control.txt` also makes leaks and sound faults for the memory and sound checks; `testapp-tone/README.md`.
 - `testapp-probe/`: a third 3DS test app (GPLv3): reads HID and IR_RST at about 0, 8 and 15 ms after VBlank, an
   unmapped store in `probe_fault_here`, svc 0x11, all in a fixed ring the host reads; `make testapp-probe`;
   reader `tests/python/probe_ring.py`; `testapp-probe/README.md`.
@@ -55,6 +55,8 @@
 - `python/libazahar/_net_router.py`: wireless packets between copies: made-up addresses, parse, delivery order; pure, no emulator.
 - `tests/python/test_p16_wireless.py`: router, wireless worker ops, console ids, a copy in a link; no core needed.
 - `tests/python/test_p16_slots.py`: `acquire_many`, all or nothing.
+- `python/libazahar/_memuse.py`: free heap, linear memory and VRAM and their trend over a run (`memory_use`, `watch_memory`).
+- `python/libazahar/_sound.py`, `_sound_cli.py`: silence, clipping and gaps in samples or a WAV (`sound`); standard library.
 - `python/libazahar/wireless.py`: `Wireless`, a link of 2 to 8 copies stepped together, and `WirelessResult`.
 - `tests/python/test_p16_wireless_live.py`: the link on a real core with testapp-uds; one test per row N1 to N17 of the plan.
   Its lobby state, made before A is pressed, is kept outside git with its recipe: `runs/p16/w5b/keep/`.

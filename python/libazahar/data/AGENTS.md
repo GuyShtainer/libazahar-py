@@ -1,6 +1,6 @@
 # libazahar-py for agents
 
-Windowless Azahar for 3DS homebrew.
+Windowless Azahar for 3DS.
 First: `python -m libazahar doctor` (ends `doctor: ok`, else what is missing).
 One sessions folder a project: `export LAZ_LIVE_DIR=$PWD/runs/live`. Short replies: `LAZ_LIVE_BRIEF=1`, exported.
 By default 2 live sessions, 4 copies a machine. `live stop` each you start; `live list` lists them.
@@ -56,7 +56,7 @@ calls, cpu: .12); Python `strict=True, times="sd"`. Remake states.
 Odd 64-bit atomics: `--align-stop`, `emu.atomics()` (10f).
 
 **Two side by side**
-Same `do` to both, compare PNGs:
+Same `do` to both:
 `python -c 'from libazahar.images import compare; print(compare("a.png","b.png").within)'` (needs numpy).
 
 **Faults on purpose** (after `do 'wait 60'`, else `inject` is exit 2)
@@ -71,13 +71,14 @@ Same `do` to both, compare PNGs:
 still one**; `speed` exits 1 on fewer. Trap: a still menu reads 0, a blinking dot counts as new.
 **lazpy.17:** card work: `emu.card_work`, `run`'s `card:` line (reads × your console's ms a read). A ready thread
 that never ran: `emu.watch_threads()`, `run --starved`.
+Memory: `run --free-memory --elf`. Sound: `run(audio=True).sound()`, `sound F.wav` (USING 12zf, 12zg).
 
 ## Ends, crashes, HOME, network (core lazpy.10)
 `live start p $A --elf $E --stay --home hold` (also `--net on|off|loopback`; `--app-memory MB`, `.3dsx` only)
 - `live do p 'wait 30'` — **reply `events`: `{"frame":1,"kind":"start",...}`.** Kinds: start, end, jump, suspend,
   resume, crash. All: `live events p`.
 - `live do p 'home; wait 30'` — **event `suspend`; `status` `suspended` true, `running.state` "suspended".** The
-  step is `home`, not `press HOME`. Its other threads go on while held.
+  step is `home`, not `press HOME`. Its other threads go on.
 - `live resume p`, `do 'wait 10'` — **event `resume`** (`resume` runs 10 frames). Nothing held: exit 13, "press HOME first".
 - `live net p off` — **reply `mode` "off"; `status` `net`.** No connection. Back: `live net p on`.
 - `do 'home; wait 30'`, then `live close-app p` — **`stopped_by` "app_ended", event `end` detail "closed", exit 0.**
@@ -89,7 +90,7 @@ Older cores: flags exit 2, verbs 13.
 
 ## One run, no session
 `python -m libazahar run $A --frames 120 --shot 120 --json` — **`result.stopped_by` "frames"**, paths in `result.shots`.
-`run ... --stay`: `stop=app_ended` (exit 10) or `app_crashed` (11), and the events.
+`run ... --stay`: `stop=` and the events, exits as below.
 
 ## From Python
 ```python
@@ -104,15 +105,15 @@ with Emulator("build/app.3dsx", "work", elf="build/app.elf") as emu:
     emu.load_state("a.state")
     with emu.inject("abort"):
         r = emu.run(30, stop_on_fault=True)
-        print(r.stopped_by, hex(r.fault.pc))   # fault 0x...
-    emu.reboot()                     # cold start, also after a crash
+        print(r.stopped_by, hex(r.fault.pc))
+    emu.reboot()   # cold start, also after a crash
     emu.run(30)
     print(emu.starts, emu.backtrace(emu.threads()[0].tid)[0].function)
 
 # HOME: Emulator(..., home="hold", after_end="stay", net="off"); emu.do("home; wait 30"), then
 # emu.suspended, emu.running.state, emu.resume_app() or emu.close_app().stopped_by ("app_ended")
 ```
-`backtrace()` default: stopped thread, else core 0's; maybe none: pass an `emu.threads()` id.
+`backtrace()` with no id may find none: pass one from `emu.threads()`.
 
 ## pytest
 `-p libazahar.pytest_plugin`, ini `laz_app`: fixtures `emu`, `screen_is("name")`; `--laz-update=missing`. USING 12zc.
