@@ -1,7 +1,7 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 02:34 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. Release 1.20.0 (laz-6100) is on its last checks: the branch release-1.20.0 on GitHub is at an older commit, the checkout .claude/worktrees/rel61 four commits further (an older commit, its texts are final; not pushed); no tag and no release yet. Guy sleeps since 01:50: night rules (ask nothing) until his good morning.
+As of: 2027-01-01 02:38 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. Release 1.20.0 (laz-6100) is on its last checks: the branch release-1.20.0 on GitHub is at an older commit, the checkout .claude/worktrees/rel61 four commits further (an older commit, its texts are final; not pushed); no tag and no release yet. Guy sleeps since 01:50: night rules (ask nothing) until his good morning.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
@@ -10,7 +10,7 @@ This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current 
 | laz-6100: the staged files of an older commit are checked again (pre-3.run), then installed fresh on the Mac and the PC, with the full suite on the PC | runs/p61/rel/installs.run, clone-mac.run, clone-pc.run | main | install.ok holds a mac and a pc line, or a script says STOP |
 | laz-6100: GitHub's Linux test 53057167003 of an older commit (the Windows test 53057176346 passed) | GitHub, branch release-1.20.0 | main | it completed |
 | laz-6100, second release: lane W2, the pad wired in, `stick`, protocol 19 (brief runs/p61/briefs/W2.md) | .claude/worktrees/61-k2, branch 61-w2 on top of lane K2 (f659c4f9, done, not merged) | a193ae7283bf2a473 | runs/p61/w2/report-w2.md is written |
-| laz-6300: the one review of roadmap 7 and the plan of phase 63 (opus, brief runs/p63/briefs/R.md) | 54-int, read-only | a3cefc5e1acadf90c | runs/p63/review-63.md is written |
+| laz-6300: roadmap 7 and the plan of phase 63 are revised after the review (runs/p63/review-63.md), and the lane briefs V, PX and W written | runs/p63 | aa6244eedc4684dfe | it hands back; then lanes V and PX start in .claude/worktrees/63-v and 63-p (made, empty) |
 
 ## Next steps, in order
 1. laz-6100, release 1.20.0, all from runs/p61/rel (order: REPORT.md section 4, steps 0 to 6 done, 7 runs):
