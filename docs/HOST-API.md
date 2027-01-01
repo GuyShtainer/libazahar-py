@@ -99,6 +99,7 @@ error.
 | `azh_cover_read` | (ABI 14, core lazpy.9) the marks of that range, one bit for each 4 bytes | `host/azhost.h` |
 | `azh_busy` | (ABI 14, core lazpy.9) the ticks in which each processor core had something to run | `host/azhost.h` |
 | `azh_card_work` | (ABI 20, core lazpy.17) opens, reads, writes and bytes of the file service: SD card, RomFS, the rest | `host/azhost.h` |
+| `azh_thread_runs` | (ABI 20, core lazpy.17) each thread's last running tick and whether it may be scheduled | `host/azhost.h` |
 | `azh_app_events` | (ABI 15, core lazpy.10) what happened to the app: started, ended, jumped, suspended, resumed, crashed | `host/azhost.h` |
 | `azh_running` | (ABI 15, core lazpy.10) the program that runs now and its state | `host/azhost.h` |
 | `azh_home_resume` | (ABI 15, core lazpy.10) goes back to the program that HOME holds | `host/azhost.h` |

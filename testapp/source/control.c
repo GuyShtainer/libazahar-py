@@ -304,6 +304,12 @@ static int apply_line(const char *line, uint32_t n, laz_control *ctl)
     if (key_is(line, klen, "reads")) {
         return parse_reads(val, vlen, ctl);
     }
+    if (key_is(line, klen, "starve")) {
+        return parse_number(val, vlen, 1, 1000000u, &ctl->starve);
+    }
+    if (key_is(line, klen, "poll")) {
+        return parse_number(val, vlen, 1, 1, &ctl->poll);
+    }
     if (key_is(line, klen, "align")) {
         return parse_align(val, vlen, ctl);
     }

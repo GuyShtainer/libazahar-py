@@ -10,6 +10,7 @@
 
 #include "align.h"
 #include "cardwork.h"
+#include "starve.h"
 #include "control.h"
 #include "cycles.h"
 #include "draw2d.h"
@@ -440,6 +441,9 @@ static void run_hooks(uint32_t f)
     if (g_ctl.misses == f) {
         origin_misses();
     }
+    if ((g_ctl.starve | g_ctl.poll) != 0) {
+        starve_frame(f, g_ctl.starve, g_ctl.poll);
+    }
     if ((g_ctl.sys | g_ctl.sys_allow_at) != 0) {
         sys_frame(f, g_ctl.sys, g_ctl.sys_allow_at);
     }
@@ -589,6 +593,7 @@ int main(void)
     }
     sys_stop();
     hooks_exit();
+    starve_exit();
     sdlog_close();
     free(g_heap_record);
     gfxExit();

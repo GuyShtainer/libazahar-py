@@ -22,7 +22,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
-from . import __version__, _abi, _calls, _card, _cfg, _host, _keyboard, _paths, _settings, _slots, _split, elf as _elf
+from . import __version__, _abi, _calls, _card, _cfg, _host, _keyboard, _paths, _settings, _slots, _split, _starved, elf as _elf
 from . import _links, _live_sd
 from ._pace import NOT_CONSOLE_SPEED
 from ._atomics import BadAtomics, line_of
@@ -573,7 +573,9 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
             emu.watchpoints.add(target, length, kind)
         counted = emu.count_pictures() if getattr(args, "count_pictures", False) else None
         recording = emu.record(args.record) if args.record is not None else contextlib.nullcontext()
-        with recording:                     # the file is finished after the run, also after an error
+        starved = getattr(args, "starved", None)
+        watching = contextlib.nullcontext() if starved is None else emu.watch_threads(starved)
+        with recording, watching as watched:    # the file is finished after the run, also after an error
             if steps is None:
                 result = _run_with_settings(emu, events, args.frames, inputs=inputs, shots=args.shot, **run_kwargs)
             else:
@@ -586,6 +588,7 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         domains = _domain_rows(emu) if args.domains else None
         args.atomics_found = _bad_atomics_of(emu)
         args.card_found = _card_of(emu)
+        args.starved_found = () if watched is None else watched.found
         tag_file, tag_error = None, None
         if args.nfc_out is not None:
             try:
@@ -599,6 +602,16 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         print(f"sd-link: the source of {', '.join(changed)} changed during the run (the app writes to the linked file "
               "itself)", file=sys.stderr)
     return result, saved, domains, regs, tag_file, tag_error, save_dir, model
+
+
+def _seconds(text: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        value = 0.0
+    if not 0 < value < 1e9:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number of seconds above 0")
+    return value
 
 
 def _bad_atomics_of(emu: Emulator) -> Optional[BadAtomics]:
@@ -676,6 +689,8 @@ def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: 
         print(line_of(args.atomics_found, args.align_stop))
     for row in domains or ():
         print(f"domain {row['name']} base={row['base']:#010x} size={row['size']:#x}")
+    for found in getattr(args, "starved_found", ()):
+        print(_starved.warning(found))
     for line in _card.lines(getattr(args, "card_found", None)):
         print(line)
     if saved is not None:
@@ -759,6 +774,8 @@ def command_run(args: argparse.Namespace) -> int:
             body["domains"] = domains
         if args.count_pictures:
             body["pictures"] = args.pictures_found
+        if getattr(args, "starved", None) is not None:
+            body["starved"] = [found._asdict() for found in args.starved_found]
         if args.atomics_found is not None:
             body["atomics"] = args.atomics_found._asdict()
         if args.nfc_out is not None:
@@ -1027,6 +1044,9 @@ def build_parser() -> argparse.ArgumentParser:
     add_boot_flags(run)
     run.add_argument("--count-pictures", action="store_true",
                      help="say at the end how many new pictures each screen showed and the longest still one (USING 9)")
+    run.add_argument("--starved", type=_seconds, nargs="?", const=_starved.SECONDS, metavar="SECONDS",
+                     help="warn about a thread of the app that is ready to run and gets no time for SECONDS of the "
+                          "console (default 2; USING 9; core lazpy.17)")
     run.add_argument("--motion", action="store_true",
                      help="let the guest read the script's accel and gyro fields (citra_enable_motion=enabled; USING 6b)")
     run.add_argument("--model", choices=("old", "new"), help="the console: an Old or a New 3DS (Emulator(model=))")

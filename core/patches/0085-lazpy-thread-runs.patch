@@ -1,0 +1,66 @@
+libazahar-py patch 0085: when each thread last ran (lazpy_thread_runs; citra_libretro/lazpy/thread_runs.cpp): the same
+threads as lazpy_threads, each with whether it may be scheduled and the kernel's own tick. No serialize function changes.
+Licensed GPLv2 or later.
+Applies on top of the patches before it with fuzz 0.
+
+--- /dev/null
++++ b/src/citra_libretro/lazpy/thread_runs.cpp
+@@ -0,0 +1,58 @@
++// Copyright 2026 libazahar-py
++// Licensed under GPLv2 or any later version
++// Modified by libazahar-py, 2026: new file (patch 0085). Export: lazpy_thread_runs.
++//
++// The same threads as lazpy_threads, in rows of 16 bytes: the thread id, flags (bit 0 = it may be scheduled) and the tick
++// at which it last stopped running (at creation: when it was made). Call only between frames. *count gets the total even
++// when it exceeds max; min(total, max) rows are written. Codes: 0 ok, -1 not running, -3 bad arguments.
++
++#include <cstdint>
++
++#include "citra_libretro/lazpy/fault.h"
++#include "core/core.h"
++#include "core/core_timing.h"
++#include "core/hle/kernel/kernel.h"
++#include "core/hle/kernel/thread.h"
++
++namespace {
++struct Row {
++    uint32_t tid;
++    uint32_t flags;
++    uint64_t last_running_ticks;
++};
++static_assert(sizeof(Row) == 16);
++} // namespace
++
++extern "C" int lazpy_thread_runs(void* out, uint32_t max, uint32_t* count) {
++    try {
++        if (count == nullptr || (out == nullptr && max != 0)) {
++            return -3;
++        }
++        *count = 0;
++        Core::System& system = Core::System::GetInstance();
++        if (!system.IsPoweredOn()) {
++            return -1;
++        }
++        Row* rows = static_cast<Row*>(out);
++        uint32_t total = 0;
++        for (uint32_t core = 0; core < system.GetNumCores(); core++) {
++            for (const auto& thread : system.Kernel().GetThreadManager(core).GetThreadList()) {
++                if (thread == nullptr) {
++                    continue;
++                }
++                if (total < max) {
++                    uint64_t ticks = thread->last_running_ticks;
++                    if (LAZPY_FAULT(runs_move)) { // for the test of the watch: the tick always moves
++                        ticks = system.CoreTiming().GetTimer(core)->GetTicks();
++                    }
++                    rows[total] = {thread->thread_id, thread->CanSchedule() ? 1u : 0u, ticks};
++                }
++                total++;
++            }
++        }
++        *count = total;
++        return 0;
++    } catch (...) {
++        return -1;
++    }
++}

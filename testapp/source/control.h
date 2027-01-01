@@ -70,6 +70,8 @@ typedef struct {
     uint32_t flip;         // flip=K, 0 = off: with draw=3d the top scene changes every K frames, the bottom every 2K
     uint32_t reads;        // reads=N:SIZE, 0 = off: at boot, N reads of SIZE bytes of one SD card file (cardwork.c)
     uint32_t reads_size;   // that SIZE, 0 when reads is 0
+    uint32_t starve;       // starve=F, 0 = off: from frame F a thread above the main thread loops for ever (starve.c)
+    uint32_t poll;         // poll=1: a thread below the main thread sleeps 0.1 ms over and over (starve.c)
     uint32_t error_count;  // number of bad lines (recorded in error_line)
     uint32_t error_line[LAZ_CONTROL_MAX_LINES + 1];  // 1-based line numbers
 } laz_control;

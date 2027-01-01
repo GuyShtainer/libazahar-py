@@ -99,6 +99,7 @@ _PROTOTYPES = {
     "azh_pictures": (_C.c_int, [_C.c_int32]),
     "azh_pictures_read": (_C.c_int, [_C.POINTER(_abi.PicturesInfo)]),
     "azh_card_work": (_C.c_int, [_C.POINTER(_C.c_uint64)]),
+    "azh_thread_runs": (_C.c_int, [_C.POINTER(_abi.ThreadRun), _C.c_int32, _C.POINTER(_C.c_int32)]),
     "azh_error": (_C.c_char_p, []),
 }
 

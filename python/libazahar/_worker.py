@@ -568,6 +568,18 @@ def _op_card_work(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> Tuple[int, ...]:
     return tuple(int(value) for value in out)
 
 
+def _op_thread_runs(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> List[Tuple[int, int, int]]:
+    """``(tid, flags, tick)`` of every guest thread."""
+    count, room = ctypes.c_int32(0), 0
+    rows = (_abi.ThreadRun * 1)()
+    _host.call(lib, "azh_thread_runs", rows, 0, ctypes.byref(count))
+    while count.value > room:                       # more threads than the buffer holds: ask again with room
+        room = count.value
+        rows = (_abi.ThreadRun * room)()
+        _host.call(lib, "azh_thread_runs", rows, room, ctypes.byref(count))
+    return [(int(row.tid), int(row.flags), int(row.tick)) for row in rows[:count.value]]
+
+
 def _op_cheat_count(lib: ctypes.CDLL, args: Tuple[Any, ...]) -> int:
     return _host.call(lib, "azh_cheat_count")
 
@@ -775,7 +787,7 @@ _OPS = {"start": _op_start, "run": _op_run, "audio_start": _op_audio_start, "aud
         "cheat_count": _op_cheat_count, "cheat_get": _op_cheat_get, "cheat_set": _op_cheat_set,
         "calls_watch": _op_calls_watch, "draw_watch": _op_draw_watch, "draw_list": _op_draw_list, "gpu_load": _op_gpu_load,
         "cover_watch": _op_cover_watch, "cover_read": _op_cover_read, "busy": _op_busy,
-        "card_work": _op_card_work,
+        "card_work": _op_card_work, "thread_runs": _op_thread_runs,
         "cover_ran_watch": _op_cover_ran_watch, "cover_ran_read": _op_cover_ran_read, "align": _op_align,
         "break_call": _op_break_call,
         "app_events": _op_app_events, "running": _op_running, "home_resume": _op_home_resume,

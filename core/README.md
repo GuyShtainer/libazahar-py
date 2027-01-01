@@ -93,6 +93,7 @@ The tarball is verified (size and sha256) before anything is unpacked; a present
 | `0082-lazpy-call-stops.patch` | a stop before a chosen system call is made (`lazpy_break_call`): by call number, port, port and command word, or command word; at most 8 filters; JIT only |
 | `0083-lazpy-cover-ran.patch` | a second table beside 0043's, for lines (`lazpy_cover_ran`): a bit for every translated ARM instruction without a condition of its own, and for conditional branches; other conditional ones and Thumb are left out |
 | `0084-lazpy-card-work.patch` | `lazpy_card_work`: opens, reads, writes and bytes the file service was asked for since the boot, for the SD card, the RomFS and the rest |
+| `0085-lazpy-thread-runs.patch` | `lazpy_thread_runs`: for every guest thread, whether it may be scheduled and the tick it last ran |
 
 The numbers 0024, 0033, 0036, 0052, 0062, 0063 and 0068 are unused, on purpose: no patch is missing.
 

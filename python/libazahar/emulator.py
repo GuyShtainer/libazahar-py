@@ -17,7 +17,7 @@ from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
 from . import (_abi, _appfile, _args, _calls, _card, _cfg, _cheats, _controls, _cover, _hot, _inject, _keyboard, _install, _links, _model, _net_router, _pace, _paths, _past,
-               _rewind, _sdfault, _shown, _slots, _split, _wav, elf as _elf, images)
+               _rewind, _sdfault, _shown, _slots, _split, _starved, _wav, elf as _elf, images)
 from ._client import FREE_STATE_BUFFERS, Wait, WorkerClient, reap_process
 from ._live_sd import check_rel
 from ._live_steps import compile_steps
@@ -2513,6 +2513,16 @@ class Emulator:
         ``back()`` runs again count again. Requests of other programs count too. They are counts, not times.
         NeedsLazpyCore on a core before lazpy.17."""
         return _card.of(self._control("card_work"))
+
+    def watch_threads(self, seconds: float = 2.0) -> "_starved.ThreadWatch":
+        """Watch, until ``stop()`` or the end of the ``with`` block, for a thread of the app that is ready to run and gets
+        no time for ``seconds`` of the emulated console; ``found`` names them (docs/USING.md). One look every 30 frames.
+        NeedsLazpyCore on a core before lazpy.17, StateError in a Wireless link and inside a callback."""
+        return _starved.start(self, seconds)
+
+    def _thread_runs(self) -> List[Tuple[int, int, int]]:
+        """``(tid, flags, tick)`` of every guest thread (core lazpy.17)."""
+        return self._control("thread_runs")
 
     @property
     def voices(self) -> _controls.Voices:

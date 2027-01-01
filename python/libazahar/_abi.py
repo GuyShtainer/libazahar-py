@@ -292,6 +292,13 @@ class PicturesInfo(ctypes.Structure):
 
 
 AZH_CARD_WORK = 15                      # the numbers of azh_card_work
+AZH_RUN_SCHEDULABLE = 1                 # azh_thread_run.flags
+
+
+class ThreadRun(ctypes.Structure):
+    """azh_thread_run (ABI 20, core lazpy.17)."""
+
+    _fields_ = [("tid", ctypes.c_uint32), ("flags", ctypes.c_uint32), ("tick", ctypes.c_uint64)]
 
 
 class AlignInfo(ctypes.Structure):
