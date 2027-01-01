@@ -18,6 +18,7 @@ import gdbtypes
 from libazahar._code import Code
 from libazahar._dwarf import Types
 from libazahar._vars import VarPlace, Vars
+from libazahar._wait import var_condition
 from libazahar.errors import ArgumentError, GuestMemoryError
 
 REPO = Path(__file__).resolve().parents[2]
@@ -96,7 +97,7 @@ def _debug_sections() -> Dict[str, bytes]:
     abbrevs: List[bytes] = []
     a = _Unit(abbrevs, "app/source/a.c")
     for label, name, encoding, size in (("int", "int", 5, 4), ("short", "short int", 5, 2), ("char", "char", 8, 1),
-                                        ("uint", "unsigned int", 7, 4)):
+                                        ("uint", "unsigned int", 7, 4), ("float", "float", 4, 4)):
         a.die(0x24, [_name(name), _byte(0x3E, encoding), _byte(0x0B, size)], label=label)
     a.die(0x04, [_name("color"), _byte(0x0B, 4), _byte(0x3E, 5)], children=True, label="color")
     for name, value in (("RED", 0), ("GREEN", 1), ("NONE", -1)):
@@ -127,16 +128,19 @@ def _debug_sections() -> Dict[str, bytes]:
         a.end()
     for name, type_label, addr in (("g_node", "node", 0x1000), ("g_head", "pnode", 0x1100), ("g_ints", "ints", 0x1200),
                                    ("g_shorts", "shorts", 0x1300), ("g_nodes", "nodes", 0x1400),
-                                   ("g_temp", "short", 0x1500), ("g_flex", "flex", 0x1600), ("dup", "int", 0x1700)):
+                                   ("g_temp", "short", 0x1500), ("g_speed", "float", 0x1504), ("g_flex", "flex", 0x1600),
+                                   ("dup", "int", 0x1700)):
         a.die(0x34, [_name(name), _type(type_label), _at(addr)])
     a.die(0x34, [_name("g_value"), _type("int"), _at(0x1800, b"\x9f")])          # ... DW_OP_stack_value
     a.die(0x34, [_name("g_gone"), _type("int"), _at(0)])
+    a.die(0x34, [_name("limit"), _type("int")])                                  # the compiler removed this one
     a.die(0x2E, [_name("step")], children=True)
     a.die(0x34, [_name("s_count"), _type("int"), _at(0x1900)])
     a.end()
     b = _Unit(abbrevs, "app/source/b.c")
     b.die(0x24, [_name("int"), _byte(0x3E, 5), _byte(0x0B, 4)], label="int")
     b.die(0x34, [_name("dup"), _type("int"), _at(0x1704)])
+    b.die(0x34, [_name("limit"), _type("int"), _at(0x1708)])
     broken = _Unit(abbrevs, "app/source/broken.c")
     broken.die(0x24, [_name("int"), _byte(0x3E, 5), _byte(0x0B, 4)], label="int")
     broken.die(0x34, [_name("g_lost"), _type("int"), _at(0x1A00)])
@@ -149,13 +153,15 @@ def _debug_sections() -> Dict[str, bytes]:
 
 
 class _Memory:
-    """0x1000..0x2000 is mapped; every byte is zero until written."""
+    """0x1000..0x2000 is mapped; every byte is zero until written. A range past 4 GiB is an error of its own."""
 
     def __init__(self) -> None:
         self.data: Dict[int, int] = {}
         self.writes: List[tuple] = []
 
     def read(self, addr: int, length: int) -> bytes:
+        if addr + length > 1 << 32:
+            raise ArgumentError(f"{addr:#x} passes the end of the 4 GiB address space")
         if not (0x1000 <= addr and addr + length <= 0x2000):
             raise GuestMemoryError(f"unmapped {addr:#x}")
         return bytes(self.data.get(addr + i, 0) for i in range(length))
@@ -252,6 +258,50 @@ def test_paths_of_a_built_unit(monkeypatch: pytest.MonkeyPatch) -> None:
     # a damaged unit loses only itself
     _refused(lambda: names["g_lost"], "no variable g_lost", "broken.c", "abbreviation 5000")
     assert names.names("g_n*") == ["g_node", "g_nodes"] and "a.c:dup" in names.names("dup")
+
+
+def _built(monkeypatch: pytest.MonkeyPatch) -> _Emu:
+    monkeypatch.setattr(Types, "of", classmethod(lambda cls, code: cls(code.section, [(0x1000, 0x2000)], "app.elf")))
+    emu = _Emu(_Code(_debug_sections()))
+    emu.vars = Vars(emu)
+    return emu
+
+
+def test_a_static_whose_namesake_was_removed_is_not_taken_for_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    emu = _built(monkeypatch)
+    emu.memory.put(0x1708, (77).to_bytes(4, "little"))
+    _refused(lambda: emu.vars["limit"], "say which: b.c:limit", "a.c has no address: the compiler removed it")
+    assert emu.vars["b.c:limit"] == 77 and emu.vars.names("limit") == ["b.c:limit"]
+    _refused(lambda: emu.vars["a.c:limit"], "no address: the compiler removed it")
+
+
+def test_a_pointer_that_is_not_good_yet_gives_no_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    emu = _built(monkeypatch)                       # g_head is null; 200 nodes behind address 0 memory is mapped
+    for pointer, path in ((0, "g_head[200].id"), (0, "g_head->id"), (0xFFFFFFFF, "g_head->id"),
+                          (0xFFFFFFF0, "*g_head")):
+        emu.memory.put(0x1100, pointer.to_bytes(4, "little"))
+        with pytest.raises(GuestMemoryError):
+            emu.vars[path]
+    with pytest.raises(GuestMemoryError):
+        emu.memory.put(0x1100, bytes(4))
+        emu.vars["g_head[200].id"] = 1
+    assert emu.memory.writes == []
+
+
+def test_a_condition_compares_with_what_the_variable_can_hold(monkeypatch: pytest.MonkeyPatch) -> None:
+    emu = _built(monkeypatch)
+    emu.memory.put(0x1504, struct.pack("<f", 0.2))
+    emu.memory.put(0x1000, _node(7, 0, 1, -3, 0b11110_101, b"ab"))
+    for text, holds in (("g_speed==0.2", True), ("g_speed>0.2", False), ("g_speed>=-1", True),
+                        ("g_node.temp==-3", True),
+                        ("g_node.level==-2", True), ("g_node.color==GREEN", True), ("g_head==0x0", True),
+                        ("g_head[200].id!=5", None)):           # null now: the path is taken, its value comes later
+        check = var_condition(emu, text)[0]
+        if holds is not None:
+            assert check(emu) is holds, text
+    for text in ("g_temp==40000", "g_temp==2.5", "g_node.kind==8", "g_node.level==16", "g_head==-1", "g_speed==nan",
+                 "g_speed==1e39", "g_speed==true"):
+        _refused(lambda: var_condition(emu, text), text.split("=")[0])
 
 
 # ---- devkitARM's GDB as the judge ----

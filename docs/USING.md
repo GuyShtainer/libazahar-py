@@ -246,7 +246,7 @@ keeps lines). For replaying a session's recorded inputs see section 10a (`recipe
 
 Verbs: `start NAME APP [--sd-seed DIR] [--sd-file SRC=REL]... [--sd-link SRC=REL]... [--link-min MB] [--state P]
 [--idle MIN] [--log REL] [--no-exact] [--fault die|off] [--max N] [--slot-wait S] [--boot-timeout S] [--no-wait]
-[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]] [--past] [--speedup] [--strict] [--times NAMES] [--fixed-ids] [--leave-links-out] [--keep] [--installed FILE]...`; `symbols NAME [PATTERN]`; `where NAME`; `poke NAME TARGET HEX|--u32 V`; `inject NAME hang|abort|break|undo [--tid N]`; `reboot NAME [--shot]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
+[--elf P] [--watch TARGET:BYTES]... [--motion] [--cheats FILE] [--keyboard-text TEXT] [--stereo] [--mic FILE] [--home] [--exact-watch] [--camera [WHICH=]FILE]... [--username NAME] [--birthday MM-DD] [--patch FILE] [--mods DIR] [--rewind[=EVERY,KEEP,MB]] [--past] [--speedup] [--strict] [--times NAMES] [--fixed-ids] [--leave-links-out] [--keep] [--installed FILE]...`; `symbols NAME [PATTERN]`; `where NAME`; `poke NAME TARGET HEX|--u32 V`; `var NAME [PATH] [--set VALUE] [--names PATTERN]`; `wait-until NAME FRAMES --var "PATH OP VALUE"|--picture FILE [--screen top|bottom] [--box X,Y,W,H] [--max-delta D] [--max-pixels P] [--every N] [--wait S] [--timeout S]` (both: section 12zb); `inject NAME hang|abort|break|undo [--tid N]`; `reboot NAME [--shot]`; `wait NAME [--timeout S]`; `do NAME STEPS|-|--b64 TEXT [--no-shot] [--audio] [--embed all|last|none] [--wait S]
 [--timeout S]`; `shot NAME`; `peek NAME TARGET LEN`; `threads NAME`; `domains NAME`; `search NAME VALUE [--width W] [--domain D]... [--limit N]`
 and `search NAME --narrow OP [VALUE]`; `reset NAME [--shot]`; `regs NAME [--tid T]`; `step NAME [N]`; `break NAME add|del|clear [ADDR|SYM]`; `watch NAME add|del|clear [SYM|ADDR[:LEN][:r|w|rw]]`; `continue NAME [FRAMES]`; `camera NAME FILE|none [--which W]`; `nfc NAME place FILE`, `nfc NAME remove [--out F]`, `nfc NAME read --out F` and `nfc NAME state`; `save-state NAME P [--timeout S]`; `load-state NAME P [--no-show] [--timeout S]`; `set NAME KEY=VALUE...`; `record NAME [FILE] [--stop] [--screens S] [--every N] [--no-audio]`; `smooth NAME --box X,Y,W,H [--small X,Y,W,H] [--max-shift N]` and `smooth NAME stop [--limit L] [--holds N] [--json]` (protocol 18, section 12z); `backtrace NAME [--tid T] [--limit N]`; `back NAME FRAMES`; `past NAME changed ADDR [--length N] [--go]`, `past NAME fault` and `past NAME stop [N]` (protocol 15, section 12x); `textures NAME [FILE]`; `depth NAME [FILE]`; `calls NAME [--last N]`; `draws NAME`; `stems NAME DIR [--frames N]`; `status NAME`; `copy-sd NAME REL DEST`; `last
 NAME`; `stop NAME [--keep]`; `list [--all]`; `clean [--all] [--older-than H]`; and `recipe`, which section 10a
@@ -3209,6 +3209,163 @@ python -m libazahar stick walk.mcpt --out walk.path
 A recording has one entry per input scan of the app, so for an app that reads the pad every other frame add
 `--every 2`. Play it **with exact inputs and without a Thumb**: the values are what the app saw, faults included.
 
+## 12zb. Variables and waits
+
+### Variables by their C names: `emu.vars`
+
+Start the app with its ELF (`elf="app.elf"`, or run an `.elf`), built with `-g` and not stripped.
+
+```python
+emu.vars["g_ctl.rooms"]             # a number, by its C name and field
+emu.vars["g_heap_record->frame"]    # through a pointer
+emu.vars["g_grid[2][0]"]            # elements of arrays and pointers
+emu.vars["*g_cursor"]               # what a pointer points to
+emu.vars["game::player.hp"]         # C++: namespaces and classes with ::
+emu.vars["scene3d.c:g_program"]     # one of several statics of that name
+emu.vars["g_room"] = 2              # written with the variable's own size
+emu.vars.names("g_*")               # what there is
+addr, size, type = emu.vars.at("g_ctl.rooms")   # for watch=, freeze, watchpoints, emu.memory
+```
+
+What comes back: a number, `bool` or `float`; an enum as an `int` whose text is its name; a pointer as its address; a
+`char` array as `bytes` up to the first zero; another array as a list; a struct or union as a dict (a whole array or
+struct up to 64 KB). A C `float` has 32 bits, so one that was set to 0.1 is not `== 0.1` in Python: compare with `<` and
+`>`. If two files have a static of one name, the bare name is refused and the error lists the choices, also when the
+compiler removed one of them; where the file names are equal too, a longer end of the path is listed and taken.
+
+You can write one number, `bool`, `float`, enum (number or name) or pointer. A value out of range, a struct, an array or a
+bit field is an `ArgumentError` and nothing is written. To write those, use `emu.memory.write` at `emu.vars.at(PATH).addr`
+(for a bit field, `at` gives the bytes that hold it). A write to a `const` variable is not refused.
+
+Limits:
+- Values are those between two frames. An app in the middle of a change shows half of it.
+- Only variables outside functions, and static class members. Locals and statics inside functions are not offered
+  (use GDB over `emu.gdb_server`).
+- A variable the compiler or the linker removed has no address; the error says which. Thread-local variables and plain
+  constants have none either.
+- Modules loaded at run time are not in the ELF.
+- An array with no length (`x[]`) can be indexed, not read whole. C++ references and pointers to members are not read.
+- DWARF 4 and 5 (devkitARM's `-g`). Type units, split debug files (`-gsplit-dwarf`) and zstd-packed sections are not read.
+- A struct that a file only declares is looked up in the other files, and refused if they do not agree.
+- An ELF that changed since the boot is refused: start the app again. An ELF of another build than the app is not
+  noticed: its addresses are then wrong.
+
+### Wait until something holds: `wait_until`
+
+```python
+waited = emu.wait_until(lambda e: e.vars["g_room"] == 2, 600)     # at most 600 frames
+if not waited:
+    print("still in room", waited.last, "after", waited.frames, "frames")
+
+emu.wait_until(ScreenIs("title.png"), 600, every=10)              # until the screen looks like a stored picture
+emu.wait_until(check, 600, inputs=[(1, Buttons.A)])               # any option of run
+```
+
+The condition is a function of the emulator (true means met) or a `ScreenIs` (12zc). It is looked at before the first
+frame, then every `every` frames counted from where the wait starts, and after frame `frames`, all in one `run` (a run
+that something else ends early, such as a breakpoint, gets no look there). The
+reply is `Waited(met, frames, result, last)`: `met` (also the truth of the reply), the frames that ran, the
+`RunResult` (None when it held at once) and the last value or comparison. Never met is not an error. When it holds at
+once nothing runs, so a wrong `inputs` is then not reported either.
+
+- A `GuestMemoryError` in the function means "not yet" (a pointer that is null or wild); `last` then holds its text.
+  Every other exception ends the wait and is raised.
+- With `every` above 1 a condition that is true only between two looks is missed.
+- Values are those between two frames.
+- A look at a picture copies both screens: about 0.7 ms on an Apple Silicon Mac. With `every=1` the run is also cut at
+  every frame, so such a wait cost about 1.4 ms a frame more there (a small app ran 0.27 ms a frame without). A larger
+  `every` pays this less often. Right after a boot, a reset or a load there is no picture yet; the wait looks again
+  one frame later.
+- It is refused inside a callback and in a Wireless link. For more than a condition (count, record, decide), use
+  `on_frame` with `stop_run` (12h).
+
+### In a live session: `live var` and `live wait-until` (protocol 20)
+
+The session needs `--elf` (for `--picture` it does not).
+
+```
+python -m libazahar live var s1 g_ctl.rooms
+python -m libazahar live var s1 'g_heap_record->frame'
+python -m libazahar live var s1 g_ctl.rooms --set 1
+python -m libazahar live var s1 --names 'g_*'
+python -m libazahar live wait-until s1 600 --var 'g_room==2'
+python -m libazahar live wait-until s1 600 --picture title.png --box 0,0,200,40 --every 10
+```
+
+- `var` answers `value` (an enum also `name`), `type`, `addr_hex` and `size`. `--set` takes a whole number (also `0x`),
+  a float, `true`, `false` or an enum's name; write a negative one as `--set=-0x10`. The recipe cannot replay a write:
+  it says so and counts as incomplete.
+- `--var` is `"PATH OP VALUE"`, with `==`, `!=`, `<`, `<=`, `>` or `>=` and a value as for `--set`. A wrong path, or a
+  value the variable cannot hold, is refused (exit 2) before a frame runs. For a C `float` the value is rounded to 32
+  bits first, so `g_speed==0.1` holds when the app set 0.1.
+- `--picture` takes `--screen top|bottom`, `--box X,Y,W,H`, `--max-delta` and `--max-pixels`, as `ScreenIs` does.
+- `wait-until` answers `met`, `frames`, `last` and what a `do` answers. Not met is `ok` false and exit 1. The recipe
+  gets one `wait` of the frames that ran (none when the condition held at once), so a replay needs no condition.
+- In Python: `session.var(path, set=None)`, `session.var_names(pattern)`, `session.wait_until(frames, var=...)` or
+  `(frames, picture=...)`.
+
+## 12zc. Tests with pytest, and stored pictures
+
+The pytest part gives each test an emulator of its own, compares a screen with a stored picture and keeps the evidence
+of a failure. It loads only when you ask for it, in the top `conftest.py`:
+
+```python
+pytest_plugins = ["libazahar.pytest_plugin"]        # or on the command line: pytest -p libazahar.pytest_plugin
+```
+
+Say what to boot in your ini file (`pytest.ini`, `pyproject.toml`, ...). Paths are relative to that file's folder.
+
+```ini
+[pytest]
+laz_app = build/game.3dsx
+laz_elf = build/game.elf      # optional: for emu.vars, and names for emu.memory
+laz_states = states.ini       # optional: a state library
+laz_pictures = pictures       # the default
+laz_failures = laz-failures   # the default
+```
+
+A whole test file:
+
+```python
+import pytest
+
+@pytest.mark.laz(state="menu")          # a name in the library, or a state file
+def test_second_room(emu, screen_is):
+    emu.do("press A 6; wait 60")
+    screen_is("second room")                                # pictures/second room.png
+    screen_is("score", screen="bottom", box=(0, 0, 80, 16)) # only that part: x, y, width, height
+```
+
+- **`emu`** is a new `Emulator` in the test's `tmp_path`, closed at the end. The mark
+  `laz(state=..., app=..., elf=..., **options)` passes the other words to `Emulator`, such as `model="old"`. A mark on a
+  test wins over one on its class or module. The log has no lines for each run unless you say `log_runs=True`.
+- **`laz_emulator()`** opens one more, with the same words. A fixture of your own named `emu` replaces ours.
+- **With `laz_states`**, a state that is old is made first. The app, `model`, `speedup`, `strict`, `times` and linked
+  files are the library's: an ini setting or a mark that says otherwise is an error.
+- **`screen_is(name)`** is exact. `max_delta=` and `max_pixels=` allow a difference, as `images.compare` does (they need
+  numpy). The stored file is a cut of the box's size or a whole screen. `NAME.darwin.png`, `NAME.win32.png` or
+  `NAME.linux.png` is used instead of `NAME.png` on that system.
+- **A missing picture fails the test.** `pytest --laz-update=missing` stores what the screen shows now;
+  `--laz-update=failing` also replaces the ones that differ. Both list what they wrote at the end. Look at the pictures
+  before you keep them. Without the switch nothing is written there.
+- **When a test fails**, `laz-failures/<test>/` gets both screens and the last 200 lines of `host.log`; for a picture
+  also the wanted one, the found one and the differing pixels in white (with numpy), also of a `screen_is` failure that
+  the test caught itself before it failed; two picture names that differ only in characters a file name cannot hold
+  share one file. The report names the folder. A new failure of the same test replaces it.
+
+**`ScreenIs`** is the same comparison without pytest, and what `wait_until` takes:
+
+```python
+from libazahar import ScreenIs
+
+title = ScreenIs("title.png", box=(0, 0, 200, 40))   # the file is read here
+emu.wait_until(title, 600)                           # at most 600 frames
+met, last = title.look(emu)                          # or look once
+```
+
+`last` tells what differs, and is None when there is no picture yet (after a boot, a reset or a load, until a frame ran).
+Only PNGs written by libazahar are read (`shot`, `live shot`, `--laz-update`).
+
 ## 12. The Gen3D mapping
 
 Rows 1-17 of docs/research/gen3d-harness-needs.md:
@@ -3691,11 +3848,13 @@ Errors by their opening text. Each line is the start of `str(error)`; every erro
 
 One line per name in `libazahar.__all__`. Units: seconds in Python, frames are guest VBlanks.
 
+- `ScreenIs(path, *, screen="top", box=None, max_delta=0, max_pixels=0)`: a screen looks like a stored PNG; `look(emu)` returns `(met, last)` (section 12zc). `Waited(met, frames, result, last)`: what `wait_until` returns. `VarPlace(addr, size, type)`: what `emu.vars.at(path)` returns (section 12zb).
 - `Thumb(rest=(0, 0), jitter=0, reach=None, seed=0, cstick=None)`: a pad that is not perfect, for the property `Emulator.thumb` and `session.thumb`; `Thumb.read(file, name)` reads your pad file; frozen (section 12za).
 - `stick_path(rows_or_file, start=1)`: a stick path as `(frame, Circle)` and `(frame, CStick)` pairs for `run(inputs=)` (section 2b, The stick path).
 - `Emulator(app, workdir, *, sd_seed, state, core, options, timeout, boot_timeout, fresh_sd, elf, cheats, keyboard_text, motion, stereo, mic, home, exact_watch, camera, nfc, username, birthday, patch, mods, rewind, calls, sd_links, fixed_ids, args, model, speedup, log_runs)`: one headless instance in its own worker process. Context manager; `close()` may be called twice. `model` (`"old"`, `"new"` or None) and the property `model` choose and say the console; `libazahar.MODELS` and `libazahar.state_model(path)` (section 10d; from 1.14.0). `speedup` (True or False) is the New 3DS's fast mode (section 10d). `cheats` (a `Path` to a cheat file or a list of code lines; a bare string is refused) and `keyboard_text` (the console name the software keyboard returns, at most 10 characters; refused with `state=`) are set at boot (section 14a). `camera` (a picture, or a dict of them by lens name; section 12e) and `nfc` (a tag as bytes or a path; section 12f) are there before the first frame. `args` (a list of strings) is a libctru `.3dsx` app's `argv` behind its own name (section 10a; from 1.12.0). `speedup`, `strict` and `times` (`"sd"`, `"calls"`, `"cpu"`, `"draw"`, or several of them): section 10d, fixed at boot. `log_runs=False` leaves out the line of each full batch in `host.log` (section 7); None (the default) leaves `LAZ_LOG_RUNS` as it is.
   - `app`, `workdir`: read-only `Path` properties. `timeout` (no-progress limit, default 30 s) and `boot_timeout` (default 300 s) may be set at any time.
   - `sd`: the emulated SD folder. `pid`: the worker's process id. `closed`: True after `close()`, a dead worker or a guest exit. `frame_total`: frames since boot. `memory`: guest memory (our core only). `symbols`: the ELF's symbols by name (read-only, empty without an ELF); `elf=` is a path, and an explicit one that cannot be read raises `ArgumentError` before the worker starts. `watch=` entries and `memory` addresses take a symbol name (section 12a).
+  - `vars`: the app's variables by their C names (`vars[path]`, `vars[path] = value`, `at(path)`, `names(pattern)`); `wait_until(check, frames, *, every=1, **run_options)` returns a `Waited` (section 12zb).
   - `do(text, *, audio=False, exact_inputs=False, stop_on_fault=False)`: run the step language of `live do` and return a `RunResult` (section 2b; from 1.11.0).
   - `run(frames, *, ...)`, `run_until(file, text, max_frames, *, ...)`, `run_frame()` (one frame): return a `RunResult`. `run` and `run_until` take `camera=` (items `(frame, picture)` or `(frame, picture, which)`) and `nfc=` (items `(frame, tag)`): changes made before those frames of the batch, None for black or for taking the tag off.
   - `on_frame(fn, *, every=1)`, `on_stop(fn)`, `on_log(fn, *, every=30)`, `on_save_written(fn, *, every=30)`: callbacks, each returns a `Hook`; `stop_run()` ends a run from inside one (section 12h). `username` and `birthday=(month, day)`: section 14a. (These and the next two lines are new in 1.7.0.)

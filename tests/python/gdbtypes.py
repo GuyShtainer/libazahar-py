@@ -41,18 +41,15 @@ class Result(NamedTuple):
 
 def items(types) -> Tuple[List[Item], List[Refused]]:
     """Every variable outside functions with its fields ``DEPTH`` levels deep and the ends of its arrays."""
-    from libazahar._dwarf import _endings
     from libazahar.errors import ArgumentError
     found: List[Item] = []
     refused: List[Refused] = []
     for name, entries in sorted(types.variables().items()):
-        placed = [v for v in entries if v.addr is not None]
-        if not placed:
+        paths = types._paths(name, entries)
+        if not paths:
             refused.append(Refused(name, entries[0].why))
             continue
-        ends = _endings([v.file for v in placed])
-        for variable, end in zip(placed, ends):
-            path = f"{end}:{name}" if len({v.addr for v in placed}) > 1 else name
+        for path, variable in paths.items():
             expr = f"'{variable.file}'::{name}"
             try:
                 _walk(found, refused, path, expr, variable.addr, types.type_at(variable.type_at), 0)

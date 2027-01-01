@@ -117,12 +117,20 @@ def test_twin(emu, n):
     raise AssertionError("twin")
 
 
+MADE = []
+
+
 def test_two(laz_emulator):
     first, second = laz_emulator(), laz_emulator(log_runs=True)
+    MADE.extend((first, second))
     assert first.workdir != second.workdir and second.options == {{"log_runs": True}}
     first.run(1)
     second.run(2)
     raise AssertionError("two")
+
+
+def test_two_were_closed():
+    assert [one.closed for one in MADE] == [True, True]
 
 
 def test_dead(emu):
@@ -328,7 +336,7 @@ def test_t3_pass_fail_and_what_is_kept(tmp_path: Path) -> None:
     failed = {name for name, text in outcomes.items() if text}
     assert failed == {"test_differs", "test_missing", "test_assert", "test_twin[a/b]", "test_twin[a:b]", "test_two",
                       "test_dead", "test_no_picture_yet", "test_no_such_state", "test_own"}, output
-    assert {"test_pass", "test_bad_picture", "test_look", "test_marks"} <= set(outcomes) - failed, output
+    assert {"test_pass", "test_bad_picture", "test_look", "test_marks", "test_two_were_closed"} <= set(outcomes) - failed, output
     assert "1200 pixels differ" in outcomes["test_differs"] if _has_numpy() else "differ" in outcomes["test_differs"]
     assert "--laz-update=missing" in outcomes["test_missing"]
     assert "the app is wrong" in outcomes["test_assert"]

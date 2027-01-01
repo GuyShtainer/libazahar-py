@@ -13,6 +13,7 @@ import faulthandler
 import fnmatch
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
@@ -45,6 +46,9 @@ from .results import Place
 from .errors import (ArgumentError, BootError, GuestError, GuestMemoryError, HostError, HostTimeout, KeyboardError, LibAzaharError,
                      NeedsLazpyCore, SlotTimeout, StateError, newest_shots)
 from ._thumb import Thumb
+from ._hooks import _every
+from ._pictures import ScreenIs
+from ._wait import looking, parse_value, value_type, var_condition
 from .inputs import Buttons, Circle, CStick, Held, Motion, Touch, fold, _TouchUp
 from ._client import tail_lines
 from ._wav import write_wav
@@ -250,6 +254,19 @@ class Recipe:
         tmp = self.path.with_name(self.path.name + ".tmp")
         tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
         os.replace(tmp, self.path)
+
+
+def _jsonable(value: Any) -> Any:
+    """A value of ``emu.vars`` as JSON holds it: text for bytes and for a float that is no number."""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", "replace")
+    if isinstance(value, dict):
+        return {key: _jsonable(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_jsonable(item) for item in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    return value
 
 
 class _Parts(_split.Cutter):
@@ -772,7 +789,7 @@ class Holder:
             reason, fields = self.end_req
             self._end(reason, conn=conn, reply=reply, **fields)
             return
-        if op in ("do", "shot", "save_state", "load_state", "reset", "reboot", "back", "stems", "past"):
+        if op in ("do", "shot", "save_state", "load_state", "reset", "reboot", "back", "stems", "past", "wait_until"):
             self._write_last(reply)
         self._send(conn, reply)
 
@@ -869,6 +886,7 @@ class Holder:
         handlers.update(set=self._set, record=self._record, smooth=self._smooth, backtrace=self._backtrace, back=self._back, past=self._past,
                         textures=self._textures, depth=self._depth, stems=self._stems,
                         calls=self._calls_op, draws=self._draws_op, thumb=self._thumb)
+        handlers.update(var=self._var, wait_until=self._wait_until)
         if op not in handlers:
             raise ArgumentError(f"unknown op {op!r}")
         if self.dead is not None and op not in KEPT_OPS and not (op == "past" and self.session.get("past")
@@ -1581,6 +1599,71 @@ class Holder:
             reply["check"] = {"answer": check.answer, "reasons": list(check.reasons)}
             if check.answer != "pass":
                 reply.update(ok=False, exit_code=1)
+        return reply
+
+    def _var(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live var``: read the variable at ``path`` of the session's ELF, write it (``set``, a value as text) or list
+        the names that match ``names``."""
+        path, pattern, text = args.get("path"), args.get("names"), args.get("set")
+        if (path is None) == (pattern is None) or (pattern is not None and text is not None):
+            raise ArgumentError("var takes PATH (with or without --set VALUE) or --names PATTERN")
+        self._need_elf("var")
+        if pattern is not None:
+            found = self.emu.vars.names(str(pattern))
+            return self._debug_reply("var", names=found[:SEARCH_SHOW], total=len(found))
+        path = str(path).strip()
+        try:
+            if text is not None:
+                number = parse_value(str(text), value_type(self.emu, path))
+                self._flush_pending()
+                self.emu.vars[path] = number
+                self._not_replayed(f"var {path} = {number}")
+            value = self.emu.vars[path]
+            place = self.emu.vars.at(path)
+        except GuestMemoryError as exc:
+            return {**self._error_reply(exc, 2), "op": "var", "session": self.name, "path": path}
+        named = getattr(value, "name", None)
+        return self._debug_reply("var", path=path, value=_jsonable(value), **({"name": named} if named else {}),
+                                 type=place.type, addr_hex=f"0x{place.addr:08x}", size=place.size)
+
+    def _need_elf(self, what: str) -> None:
+        if not self.session.get("elf"):
+            raise ArgumentError(f"{what} needs the session's --elf (live start ... --elf PATH)")
+
+    def _wait_until(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        """``live wait-until``: one ``wait`` of at most ``frames`` frames that ends where the condition holds (``var``:
+        "PATH OP VALUE"; ``picture``: a file, with ``screen``, ``box``, ``max_delta``, ``max_pixels``)."""
+        self._refuse_while_stopped()
+        frames, every = args.get("frames"), _every(args.get("every", 1))
+        if isinstance(frames, bool) or not isinstance(frames, int) or not 1 <= frames <= MAX_FRAMES:
+            raise ArgumentError(f"wait-until: FRAMES must be 1..{MAX_FRAMES}")
+        var, picture = args.get("var"), args.get("picture")
+        if (var is None) == (picture is None):
+            raise ArgumentError("wait-until takes --var \"PATH OP VALUE\" or --picture FILE")
+        if var is not None:
+            self._need_elf("wait-until --var")
+            check, seen, shown = var_condition(self.emu, str(var))
+        else:
+            check = ScreenIs(str(picture), screen=args.get("screen", "top"), box=args.get("box"),
+                             max_delta=args.get("max_delta", 0), max_pixels=args.get("max_pixels", 0))
+            seen, shown = None, f"picture {Path(str(picture)).name}"
+        with looking(self.emu, check, every, hold_errors=True) as wait:
+            if wait.met:                                    # true already: nothing runs, the recipe gets no line
+                lines, more = self._log_delta()
+                reply = self._debug_reply("wait_until", frames=0, stopped_by="callback", shots=[], log=lines,
+                                          log_more=more)
+            else:
+                reply = self._run_steps(f"wait {frames}", auto_shot=False, label=f"wait {frames} until {shown}")
+        reply.update(op="wait_until", met=wait.met)
+        if seen is None:
+            reply["last"] = None if wait.last is None else str(wait.last)
+        else:
+            value = seen()                                  # None: the memory was never readable
+            reply["last"] = wait.last if value is None else str(value)
+        if wait.error is not None:
+            reply.update(self._error_reply(wait.error, 2))
+        elif not wait.met and reply["ok"]:
+            reply.update(ok=False, exit_code=1)
         return reply
 
     def _thumb(self, args: Dict[str, Any]) -> Dict[str, Any]:
