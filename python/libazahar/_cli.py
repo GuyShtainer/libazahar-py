@@ -24,6 +24,7 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from . import __version__, _abi, _calls, _cfg, _host, _keyboard, _paths, _settings, _slots, _split, elf as _elf
 from . import _links, _live_sd
+from ._atomics import BadAtomics, line_of
 from ._live_proto import core_flags
 from ._live_steps import compile_steps
 from ._stick import expand_paths
@@ -514,6 +515,8 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         kwargs["speedup"] = True
     if args.strict:
         kwargs["strict"] = True
+    if args.align_stop:
+        kwargs["align_stop"] = True
     if args.times is not None:
         kwargs["times"] = args.times
     if args.mic is not None:
@@ -578,6 +581,7 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         model = getattr(emu, "model", None)
         regs = _debug_stop(result, emu)
         domains = _domain_rows(emu) if args.domains else None
+        args.atomics_found = _bad_atomics_of(emu)
         tag_file, tag_error = None, None
         if args.nfc_out is not None:
             try:
@@ -591,6 +595,19 @@ def _run_once(args: argparse.Namespace, inputs: List[Tuple[int, Item]], workdir:
         print(f"sd-link: the source of {', '.join(changed)} changed during the run (the app writes to the linked file "
               "itself)", file=sys.stderr)
     return result, saved, domains, regs, tag_file, tag_error, save_dir, model
+
+
+def _bad_atomics_of(emu: Emulator) -> Optional[BadAtomics]:
+    """The badly aligned 64-bit atomics of the run; None when there were none, the emulator closed or the core is older
+    than lazpy.16."""
+    ask = getattr(emu, "atomics", None)          # a stand-in emulator of a test has none
+    if emu.closed or ask is None:
+        return None
+    try:
+        found = ask()
+    except NeedsLazpyCore:
+        return None
+    return found if found.loads or found.stores else None
 
 
 def _domain_rows(emu: Emulator) -> Optional[List[Dict[str, Any]]]:
@@ -624,6 +641,8 @@ def _print_result(result: RunResult, saved: Optional[Any], workdir: Path, args: 
         c = result.crash
         pc, lr = ("-" if at is None else f"{at:#x}" for at in (c.pc, c.lr))
         print(f"crash {c.exception} pc={pc} lr={lr} tid={'-' if c.thread is None else c.thread} {c.where or ''}".rstrip())
+    if args.atomics_found is not None:
+        print(line_of(args.atomics_found, args.align_stop))
     for row in domains or ():
         print(f"domain {row['name']} base={row['base']:#010x} size={row['size']:#x}")
     if saved is not None:
@@ -702,6 +721,8 @@ def command_run(args: argparse.Namespace) -> int:
             body["result"].pop("watch", None)               # one ``watch`` key: the top one, with the data
         if args.domains:
             body["domains"] = domains
+        if args.atomics_found is not None:
+            body["atomics"] = args.atomics_found._asdict()
         if args.nfc_out is not None:
             body["nfc_out"] = None if tag_file is None else str(tag_file.resolve())
         if args.calls is not None:
@@ -973,6 +994,8 @@ def build_parser() -> argparse.ArgumentParser:
                      help="the fast mode of a New 3DS, for an app that asks for it (Emulator(speedup=True))")
     run.add_argument("--strict", action="store_true",
                      help="refuse what a console refuses, as far as USING 10d lists (Emulator(strict=True))")
+    run.add_argument("--align-stop", action="store_true",
+                     help="end the app with a data abort at a 64-bit atomic not divisible by 8 (USING 10f; core lazpy.16)")
     run.add_argument("--times", metavar="NAMES",
                      help=f"take a console's time for {TIMES_HELP} (Emulator(times=))")
     run.add_argument("--stereo", action="store_true",

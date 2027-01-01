@@ -39,6 +39,7 @@ from ._thumb import Thumb
 from .errors import (ArgumentError, BootError, HostError, HostTimeout, KeyboardError, LibAzaharError, SessionEnded, SessionNotFound,
                      SlotTimeout)
 from ._live_steps import MAX_FRAMES, _split as _split_steps
+from ._callstop import parse_call
 from ._stick import expand_paths
 from ._picture_in import WHICH, camera_ids
 from ._rewind import Rewind
@@ -240,7 +241,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
           rewind: Any = None, past: bool = False, fixed_ids: bool = False, leave_links_out: bool = False,
           model: Optional[str] = None, keep: bool = False, installed: Sequence[Any] = (), after_end: str = "close",
           net: str = "on", app_memory: Optional[int] = None, speedup: bool = False, strict: bool = False,
-          times: Optional[str] = None) -> "LiveSession":
+          times: Optional[str] = None, align_stop: bool = False) -> "LiveSession":
     """Start a live session ``name`` on ``app`` and return it (after ``ready`` unless ``wait=False``).
 
     ``sd_seed`` is a folder for the SD card; ``sd_files`` ``SRC=REL`` entries always copied (they replace the seed's
@@ -263,7 +264,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
     every ``save_state`` of the session leaves them out (needs ``sd_links`` or a ``state`` that left files out; both
     switches are live protocol 11).
     ``model`` (``"old"`` or ``"new"`` 3DS) is ``Emulator(model=)`` (live protocol 12). ``speedup``, ``strict`` and
-    ``times`` are ``Emulator``'s too (live protocol 14).
+    ``times`` are ``Emulator``'s too (live protocol 14), and so is ``align_stop`` (live protocol 21).
     ``keep=True`` (``live start --keep``) keeps the session when the program crashes, faults or exits: it then takes
     ``status``, ``reboot``, ``load-state`` and ``stop``. ``installed`` is ``.cia`` files put in the emulated SD before the
     boot (``Emulator(installed=)``; needs ``home``). Both need live protocol 13.
@@ -282,7 +283,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
         raise ArgumentError("fault must be die or off")
     if model is not None and model not in MODELS:
         raise ArgumentError("model must be old or new")
-    for given, what in ((speedup, "speedup"), (strict, "strict")):
+    for given, what in ((speedup, "speedup"), (strict, "strict"), (align_stop, "align_stop")):
         if not isinstance(given, bool):
             raise ArgumentError(f"{what} must be True or False, got {given!r}")
     if speedup and model == "old":
@@ -358,7 +359,7 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                   "mods_sha256": folder_digest(mods_dir) if mods_dir else None, "rewind": rewind_args, "past": bool(past),
                   "fixed_ids": bool(fixed_ids), "leave_links_out": bool(leave_links_out), "model": model,
                   "keep_alive": bool(keep), "installed": [str(p) for p in titles], "speedup": speedup, "strict": strict,
-                  "times": times}
+                  "times": times, "align_stop": align_stop}
         if cheats_src is not None:                  # before the holder boots: the emulator reads the file at boot
             _write_private(folder / CHEATS_COPY, cheats_src.read_bytes())
         if mic_src is not None:                     # the holder's emulator converts it at boot
@@ -386,7 +387,8 @@ def start(name: str, app: Any, *, sd_seed: Any = None, sd_files: Sequence[Any] =
                [(13, "--keep")] * bool(keep) + [(13, "--installed")] * bool(installed) + \
                [(13, "--stay")] * (after_end == "stay") + [(13, "--home hold")] * (home == "hold") + \
                [(13, "--net")] * (net != "on") + [(13, "--app-memory")] * (app_memory is not None) + \
-               [(15, "--past")] * bool(past) + [(14, "--speedup")] * speedup + [(14, "--strict")] * strict + [(14, "--times")] * (times is not None)
+               [(15, "--past")] * bool(past) + [(14, "--speedup")] * speedup + [(14, "--strict")] * strict + [(14, "--times")] * (times is not None) + \
+               [(21, "--align-stop")] * align_stop
     if old_keys and wait:
         try:
             for needed, what in old_keys:                        # a holder of older code ignores these keys: say so
@@ -974,9 +976,12 @@ class LiveSession:
         _raise_for_error(reply)
         return reply
 
-    def breakpoint(self, op: str, target: Optional[str] = None) -> Dict[str, Any]:
-        """``add`` / ``del`` a breakpoint at TARGET (an address or a symbol of ``--elf``) or ``clear`` them all. Protocol 6."""
-        reply = self._new_op("break", {"op": op, "target": target}, "break", needed=6)
+    def breakpoint(self, op: str, target: Optional[str] = None, *, call: Optional[str] = None) -> Dict[str, Any]:
+        """``add`` / ``del`` a breakpoint at TARGET (an address or a symbol of ``--elf``) or ``clear`` them all. Protocol 6.
+        With ``call`` (``NUMBER``, ``PORT``, ``PORT/WORD`` or ``/WORD``), ``add`` / ``del`` a stop before that system call
+        or service request (``Emulator.call_stops``); ``clear`` removes those too and ``list`` says both. Protocol 21."""
+        given, what, needed = _break_request(op, target, call)
+        reply = self._new_op("break", given, what, needed=needed)
         _raise_for_error(reply)
         return reply
 
@@ -1365,6 +1370,22 @@ class LiveSession:
         reply = self.call("stop", {"keep": keep})
         _raise_for_error(reply)
         return reply["end"]
+
+
+def _break_request(op: str, target: Optional[str], call: Optional[str]) -> Tuple[Dict[str, Any], str, int]:
+    """``(arguments, name for a refusal, protocol needed)`` of a ``break`` request; ArgumentError before it is sent."""
+    if call is not None:
+        if target is not None or op not in ("add", "del"):
+            raise ArgumentError("break --call goes with add and del, and with no ADDR|SYM")
+        parse_call(call)
+        return {"op": op, "call": call}, "break --call", 21
+    if op == "list":
+        if target is not None:
+            raise ArgumentError("break list takes nothing")
+        return {"op": op}, "break list", 21
+    if (op == "clear") == (target is not None):
+        raise ArgumentError("break takes ADDR|SYM for add and del, nothing for clear")
+    return {"op": op, "target": target}, "break", 6
 
 
 def _raise_for_error(reply: Dict[str, Any]) -> None:
@@ -1806,7 +1827,7 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
                         rewind=_parse_rewind(args.rewind), past=args.past, fixed_ids=args.fixed_ids,
                         leave_links_out=args.leave_links_out, model=args.model, keep=args.keep, installed=args.installed,
                         after_end="stay" if args.stay else "close", net=args.net, app_memory=args.app_memory,
-                        speedup=args.speedup, strict=args.strict, times=args.times)
+                        speedup=args.speedup, strict=args.strict, times=args.times, align_stop=args.align_stop)
         return {"ok": True, "exit_code": 0, "op": "start", **{"name": args.name}, **session.ready}
     if verb == "list":
         return {"ok": True, "exit_code": 0, "op": "list",
@@ -1848,9 +1869,8 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
     if verb == "step":
         return session._new_op("step", {"n": args.n}, "step", needed=6)
     if verb == "break":
-        if (args.op == "clear") == (args.target is not None):
-            raise ArgumentError("break takes ADDR|SYM for add and del, nothing for clear")
-        return session._new_op("break", {"op": args.op, "target": args.target}, "break", needed=6)
+        given, what, needed = _break_request(args.op, args.target, args.call)
+        return session._new_op("break", given, what, needed=needed)
     if verb == "watch":
         return session._new_op("watch", _watch_args(args), "watch", needed=6)
     if verb == "continue":
@@ -2021,6 +2041,8 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--model", choices=MODELS, help="the console: an Old or a New 3DS (protocol 12)")
     p.add_argument("--speedup", action="store_true", help="the fast mode of a New 3DS, for an app that asks for it (protocol 14)")
     p.add_argument("--strict", action="store_true", help="refuse what a console refuses (protocol 14; USING 10d)")
+    p.add_argument("--align-stop", action="store_true",
+                   help="end the app with a data abort at a 64-bit atomic not divisible by 8 (protocol 21; USING 10f)")
     p.add_argument("--times", metavar="NAMES", help=f"take a console's time for {TIMES_HELP} (protocol 14; USING 10d)")
     p.add_argument("--stereo", action="store_true", help="also save the right eye of every shot (protocol 5; touch steps use left-eye coordinates; USING 9)")
     p.add_argument("--mic", type=Path, metavar="FILE", help="a WAV the guest hears as the microphone, copied into the session (protocol 5; USING 12c)")
@@ -2062,9 +2084,11 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--tid", type=int, metavar="T", help="the thread (default: the stopped thread, else core 0's current)")
     p = verb("step", "run N guest instructions from the stop (1..10000, default 1; protocol 6)")
     p.add_argument("n", nargs="?", type=_bounded(10000), default=1, metavar="N", help="instructions, 1..10000")
-    p = verb("break", "add or delete a breakpoint, or clear them all (protocol 6)")
-    p.add_argument("op", choices=("add", "del", "clear"))
+    p = verb("break", "add or delete a breakpoint or call stop, list them, or clear them all (protocol 6)")
+    p.add_argument("op", choices=("add", "del", "clear", "list"))
     p.add_argument("target", nargs="?", metavar="ADDR|SYM", help="a 0x address or a symbol of the session's --elf")
+    p.add_argument("--call", metavar="WHAT",
+                   help="stop before a system call instead: NUMBER, PORT, PORT/WORD or /WORD (protocol 21; USING 12d)")
     p = verb("watch", "add or delete a watchpoint, or clear them all (protocol 6)")
     p.add_argument("op", choices=("add", "del", "clear"))
     p.add_argument("spec", nargs="?", metavar="SYM|ADDR[:LEN][:r|w|rw]", help="LEN 1..4096 (default 4), kind default w")
