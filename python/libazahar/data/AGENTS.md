@@ -31,6 +31,12 @@ the SD card), then `LAZ_LIVE_BRIEF=0 live do ...`: **`log` lines that begin `sd:
 `live symbols s g_record` · `live peek s g_record 8` · `live poke s g_cheat_word --u32 0x11223344`
 **`symbols[].addr`/`size`; `hex`** (bytes, lowest address first). Trap: zeros before the app has booted; at most 50
 symbols. `poke` writes once; the recipe is then `recipe_incomplete`.
+By C name, with types (app built with `-g`): `live var s 'g_ptr->field'` · `--set 2` · `live var s --names 'g_*'`.
+**`value`, `type`.**
+
+**Wait for something**
+`live wait-until s 600 --var 'g_room==2'` (or `--picture p.png [--box X,Y,W,H]`)
+**`met` true, `frames`; never met: exit 1.** One `wait` in the recipe. `--picture` needs no `--elf`.
 
 **A hang**
 `live where s`: **`threads[0]` is the main thread: `function`, `backtrace` lines `0x… name (file:line)`**; `?` = a
@@ -94,6 +100,7 @@ with Emulator("build/app.3dsx", "work", elf="build/app.elf") as emu:
     emu.picture()                    # .top .bottom .top_changed
     emu.run(30)
     print(emu.picture().top_changed)
+    waited = emu.wait_until(lambda e: e.vars["g_record.frame"] >= 200, 600)   # waited.met, .frames, .last
     emu.save_state("a.state")
     emu.load_state("a.state")
     with emu.inject("abort"):
@@ -114,6 +121,10 @@ with Emulator("build/app.3dsx", "work2", home="hold", after_end="stay", net="off
     print(emu.close_app().stopped_by)    # app_ended
 ```
 `backtrace()` with no thread: the stopped one, else core 0's; maybe none: pass an id of `emu.threads()`.
+
+## pytest
+`pytest -p libazahar.pytest_plugin`, ini `laz_app = build/app.3dsx`: fixtures `emu` (a new one per test) and
+`screen_is("name")` (a stored PNG; `--laz-update=missing` writes it, then look at it). USING 12zc.
 
 ## Errors
 | Class (exit) | Means | Next |
