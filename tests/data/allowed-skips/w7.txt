@@ -116,3 +116,7 @@ test_state_set_live.py::* => ^MallocScribble is macOS's$
 
 # phase 64: the core before lazpy.16 is kept by hand
 test_p64_live.py::test_w2_a_core_before_lazpy16_says_so_before_a_frame_runs => ^needs LAZ_P64_OLD, a lazpy\.15 core$
+# phase 65 (1.23.0): the PC's fresh clone gets no test app with sound
+test_p65_memory_live.py::* => ^needs .*testapp-tone\.(3dsx|elf): run make testapp-tone
+test_p65_sound_live.py::* => ^needs .*testapp-tone\.(3dsx|elf): run make testapp-tone
+test_p65_wiring_live.py::* => ^needs .*testapp-tone\.(3dsx|elf): run make testapp-tone

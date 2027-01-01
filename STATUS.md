@@ -7,7 +7,19 @@ v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the P
 are the prebuilt host, CI for outside users and an example (see "macOS in v1.3.0" below). The items new in 1.2.0 ran
 on the Windows PC; for macOS see "macOS in v1.2.0". Each item below names the work item (`laz-NNN`) whose
 Evidence, in `docs/status/lazpy/5-done/`, proves it. Nothing is listed as working that no gate ran. The next sections are
-about 1.22.0, 1.21.0, 1.20.0, 1.19.0, 1.18.0, 1.17.0, 1.16.0, 1.15.0, 1.14.0, 1.13.0, 1.12.0, 1.11.0, 1.10.0, 1.9.0, 1.8.0 and 1.7.0; they say for each part what has been run.
+about 1.23.0, 1.22.0, 1.21.0, 1.20.0, 1.19.0, 1.18.0, 1.17.0, 1.16.0, 1.15.0, 1.14.0, 1.13.0, 1.12.0, 1.11.0, 1.10.0, 1.9.0, 1.8.0 and 1.7.0; they say for each part what has been run.
+
+## New in 1.23.0
+
+In preparation (laz-6700, laz-6500; core lazpy.17 on all three systems, host ABI 20, live protocol 21).
+`docs/release-notes/v1.23.0.md` says for each part what ran, on which system, and what did not.
+- `emu.count_pictures()`, `run --count-pictures` and figures of `speed`: how often each screen shows something new.
+- `emu.card_work`: the files the app opened, read and wrote, as counts, not times.
+- `emu.watch_threads()` and `run --starved`: a thread that is ready to run and gets no time, and who holds its core.
+- `emu.memory_use()`, `emu.watch_memory()` and `run --free-memory`: heap, linear memory and VRAM in use, and a trend over a long run.
+- `r.sound()` and `python -m libazahar sound FILE.wav`: silence, clipping and gaps in the app's sound.
+- Free memory and the sound check were tried on a Mac only.
+- Tried with the new core on a Mac, Windows and Linux (under WSL): the tests of the card, thread and picture counts on a real core. Not tried: a real 3DS.
 
 ## New in 1.22.0
 
