@@ -37,6 +37,7 @@ NUMBERS = (("draws", "draws per frame", 1), ("vertices", "vertices per frame", 1
            ("card_opens", "card opens per frame", 1), ("card_reads", "card reads per frame", 1),
            ("card_kb", "card KB read per frame", 1), ("romfs_reads", "RomFS reads per frame", 1),
            ("worst_reads", "card reads in the worst frame", 0),
+           ("heap_kb", "heap used KB", 1), ("linear_kb", "linear memory used KB", 1),
            ("to_place", "frames to the place", 1), ("to_text", "frames to the text", 1),
            ("worst5", "vertices in the worst 5 frames", 0), ("seconds", "host seconds", 0),
            *((f"busy{core}", f"busy ticks per frame on core {core}", 1) for core in range(CORES)))
@@ -76,6 +77,9 @@ def numbers(scene: Scene, pixels: bool = False) -> Numbers:
     if shown and shown[0]:                          # no comparison: no figure, which is not 0
         compared, new_top, new_bottom, out["still_top"], out["still_bottom"] = shown
         out["new_top"], out["new_bottom"] = new_top * 60 / compared, new_bottom * 60 / compared
+    for key, used in zip(("heap_kb", "linear_kb"), getattr(scene, "memory", None) or ()):
+        if used is not None:
+            out[key] = used / 1024
     counts = scene.counts
     marks: Dict[str, str] = {}
     for key in ("words", "pixels"):
@@ -203,7 +207,7 @@ def names_of(keys: Iterable[str]) -> str:
 
 
 def measure(build: Build, name: str, steps: str = "", frames: int = 600, *, wait: int = 0,
-            until: Optional[Tuple[str, str]] = None, pixels: bool = False,
+            until: Optional[Tuple[str, str]] = None, pixels: bool = False, memory: bool = False,
             **first: Any) -> Tuple[Scene, Numbers, Numbers]:
     """Three plays of one piece from the state ``name``: ``(the first scene, its numbers, their noise)``. ``first``
     goes to the first play only (looks, pictures). When a later play stops the app, the first scene says so in
@@ -213,7 +217,7 @@ def measure(build: Build, name: str, steps: str = "", frames: int = 600, *, wait
     for number, later in enumerate(WAITS):
         began = time.monotonic()
         scene = build.play(name, steps, frames, wait=wait + later, until=until, **(dict(pixels=True) if pixels else {}),
-                           **(first if number == 0 else {}))
+                           **(dict(memory=True) if memory else {}), **(first if number == 0 else {}))
         scenes.append(scene)
         if scene.ended and number:          # a later play stopped: its part of a scene is no number and no noise
             break

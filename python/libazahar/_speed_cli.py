@@ -30,6 +30,8 @@ def add_parser(sub: Any) -> None:
     parser.add_argument("file", metavar="LIB.ini", help="a state library; its states are the scenes")
     parser.add_argument("names", nargs="*", metavar="STATE", help="only these states")
     parser.add_argument("--app", metavar="FILE", help="this build in place of the library's app")
+    parser.add_argument("--elf", type=Path, metavar="PATH",
+                        help="the ELF of the app that runs: adds the heap and linear memory used at the end of the piece")
     parser.add_argument("--frames", type=_cli._positive_int, default=600, metavar="N",
                         help="frames of a scene (default 600)")
     parser.add_argument("--steps", metavar="FILE", help="input played in each scene (default: none)")
@@ -110,10 +112,10 @@ def _speed_of(args: argparse.Namespace, say: Any) -> int:
     beside.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="work-", dir=beside))       # two runs on one library do not share it
     try:
-        with Build(lib, work) as build:
+        with Build(lib, work, elf=getattr(args, "elf", None)) as build:
             for name in names:
                 scene, found, noise = _speed.measure(build, name, steps, frames, until=until, count=True,
-                                                     pixels=getattr(args, "pixels", False))
+                                                     pixels=getattr(args, "pixels", False), memory=True)
                 if scene.ended:
                     raise StateError(f"scene {name}: the app stopped ({scene.ended})")
                 now["scenes"][name] = dict(found, noise=noise)

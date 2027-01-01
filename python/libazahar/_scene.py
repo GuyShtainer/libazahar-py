@@ -16,11 +16,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple, Union
 
-from . import _paths, _screens
+from . import _memuse, _paths, _screens
 from ._draws import texture_changes
 from ._live_steps import compile_steps
 from .emulator import Emulator
-from .errors import ArgumentError, LibAzaharError, NeedsLazpyCore
+from .errors import ArgumentError, LibAzaharError, NeedsLazpyCore, StateError
 from .inputs import Buttons, Circle, CStick, Touch
 from .library import _SUMS, StateLibrary, _system
 
@@ -82,6 +82,9 @@ class Scene:
     # the piece's card work (``Emulator.card_work``): SD card opens, reads and bytes read, RomFS reads, SD card reads in
     # the worst frame. () when the core counts none (before lazpy.17); None when not asked or saved before the figure
     card: Optional[Tuple[int, ...]] = None
+    # (heap, linear memory) bytes used at the end of the piece (``Emulator.memory_use``), each None when not known;
+    # None when not asked, not readable or saved before the figure
+    memory: Optional[Tuple[Optional[int], Optional[int]]] = None
 
     def total(self, name: str) -> int:
         """The sum of one counter (``"draws"``, ``"vertices"``, ...) over the piece; 0 without a draw list."""
@@ -116,6 +119,8 @@ class Scene:
             data["pictures"] = tuple(data["pictures"])
         if data.get("card") is not None:
             data["card"] = tuple(data["card"])
+        if data.get("memory") is not None:
+            data["memory"] = tuple(data["memory"])
         return cls(**data)
 
 
@@ -131,6 +136,15 @@ def _card(emu: Any) -> Any:
         return emu.card_work
     except NeedsLazpyCore:
         return None
+
+
+def _memory(emu: Any) -> Optional[Tuple[Optional[int], Optional[int]]]:
+    """The heap and linear bytes in use, or None: no ELF, a name missing from it, or a thread was changing the lists."""
+    try:
+        use = _memuse.look(emu)
+    except StateError:
+        return None
+    return use.heap.used, use.linear.used
 
 
 def _pack(frames: Sequence[_screens.Cells]) -> str:
@@ -203,7 +217,8 @@ def _load(emu: Any) -> Any:
 def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] = (), frames: int = FRAMES,
          look_every: int = LOOK_EVERY, *, window: int = WINDOW, wait: int = 0,
          until: Optional[Tuple[str, str]] = None, core: Union[str, Path, None] = None, count: bool = True, pictures: Sequence[int] = (),
-         on_picture: Optional[Callable[[int, bytes, bytes], None]] = None, pixels: bool = False) -> Scene:
+         on_picture: Optional[Callable[[int, bytes, bytes], None]] = None, pixels: bool = False,
+         memory: bool = False) -> Scene:
     """Let go of all input, load ``state`` in place and play ``frames`` frames of ``steps``.
 
     ``wait`` frames without input run first. ``on_picture(frame, top, bottom)`` gets the RGBA bytes of both screens at
@@ -212,6 +227,7 @@ def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] =
     ``count=False`` leaves the draw watch off: the pictures only, ``Scene.counts`` is None. With the watch on,
     core lazpy.8 dies (signal 11) after a state load in a scene that has a cube map texture (the test app's cube=1).
     ``pixels=True`` also counts the pixels of each frame (core lazpy.14; without it ``Count.pixels`` stays None).
+    ``memory=True`` reads the app's heap and linear memory after the last frame of the piece (``emu`` needs the ELF).
     ``emu`` stays open unless the app exits. GuestError and host errors pass through."""
     if frames < 1 or look_every < 1 or window < 1 or wait < 0:
         raise ArgumentError("frames, look_every and window are at least 1, wait at least 0")
@@ -285,15 +301,16 @@ def play(emu: Any, state: Union[str, Path], steps: Union[str, Iterable[Event]] =
     return Scene(app=str(emu.app), app_sha256=_SUMS.sha(emu.app), core_sha256=_SUMS.sha(_paths.core_path(
         None if core is None else str(core))), system=_system(), model=emu.model, frames=frames, wait=wait,
         looks=tuple(looks), counts=tuple(counts) if counting else None, text_frame=text_frame,
-        ended=ended, busy=busy, pictures=shown, card=card)
+        ended=ended, busy=busy, pictures=shown, card=card,
+        memory=_memory(emu) if memory and not ended else None)
 
 
 class Build:
     """One build of an app with the states of its library: one emulator, opened at the first play and again after a
-    play that left it unusable. ``close()`` it, or use it as a context manager."""
+    play that left it unusable. ``elf`` is that build's ELF. ``close()`` it, or use it as a context manager."""
 
-    def __init__(self, lib: StateLibrary, work: Union[str, Path]) -> None:
-        self.lib, self.work = lib, Path(work)
+    def __init__(self, lib: StateLibrary, work: Union[str, Path], elf: Union[str, Path, None] = None) -> None:
+        self.lib, self.work, self.elf = lib, Path(work), elf
         self._emu: Any = None
 
     def state(self, name: str) -> Path:
@@ -314,6 +331,8 @@ class Build:
                 given["strict"] = True
             if settings.times is not None:
                 given["times"] = settings.times
+            if self.elf is not None:
+                given["elf"] = self.elf
             self._emu = Emulator(settings.app, self.work, **given)
         try:
             scene = play(self._emu, state, steps, frames, look_every, **options)
