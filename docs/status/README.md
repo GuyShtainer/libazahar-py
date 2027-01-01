@@ -1,5 +1,5 @@
 ---
-asof: 2027-01-01 16:14
+asof: 2027-01-01 16:35
 ---
 # libazahar-py status: read this first
 
@@ -11,9 +11,9 @@ A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a 
 
 ## Next
 - Measure the values still missing on the real consoles: the program is ready and Guy allowed installing it; it waits until the consoles are free and he accepts it at the console window (laz-5600).
-- The next release, 1.21.0, has a stick that behaves like a real, slightly worn pad, and playing back a stick recording from a console (laz-6100). Built, reviewed twice, corrected and joined; the whole test suite passed.
+- The next release, 1.21.0, has a stick that behaves like a real, slightly worn pad, and playing back a stick recording from a console (laz-6100). Built, reviewed twice, corrected and joined; the whole test suite passed. Its branch is on GitHub since 16:22 and in its checks; it is published once all of them pass (Guy's yes, 2027-01-01).
 - In the same release, approved by Guy in advance on 2027-01-01 (laz-6300): reading an app's variables by their C name (equal to the GDB debugger on all 1,227 values compared), stored pictures with a helper for pytest, and waiting until a variable or the picture is as wanted, also in a live session. All are built, reviewed, corrected and joined; the whole test suite passed (2,250 fast and 108 live tests, 0 failed). Guy allowed publishing it once every check has passed; its branch is being prepared.
-- Then a new core (laz-6200): count badly aligned 64-bit atomics, which a real console may refuse, or stop at them; stop at a chosen system call; write which source lines ran. The core is built and passed its tests on the Mac, Windows and Linux; the Python part and the live commands are built and reviewed too; the fault found in the core is fixed and the whole test suite passed. It waits for 1.21.0.
+- Then a new core (laz-6200): count badly aligned 64-bit atomics, which a real console may refuse, or stop at them; stop at a chosen system call; write which source lines ran. The core is built and passed its tests on the Mac, Windows and Linux; the Python part and the live commands are built and reviewed too; the fault found in the core is fixed and the whole test suite passed. It waits for 1.21.0 and takes along two small parts of laz-6700: one sentence saying a speed is not a console's, and guide text on trying less processor.
 - After that: what real consoles showed and the emulator hid (laz-6700): new pictures per screen, a warning for a thread that gets no time, counts of card work. The plan is reviewed and being corrected.
 - pip install from PyPI: legally checked and allowed by Guy; needs his two accounts (laz-4300).
 

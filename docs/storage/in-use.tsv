@@ -141,9 +141,11 @@ runs/p63/sim	laz-6300: dry run of the hosted job, a clone	2027-01-01	phase 63 is
 .claude/worktrees/63-w	laz-6300: waiting and live commands	2027-01-01	phase 63 is joined
 runs/p63/review-built	laz-6300: scripts and patch of the as-built review	2027-01-01	phase 63 is released
 runs/p64/W	laz-6200: lane W report and logs	2027-01-01	lazpy.16 is released
-.claude/worktrees/64-w	laz-6200: the next core joined with its wiring	2027-01-01	lazpy.16 is released
+.claude/worktrees/64-w	laz-6200: the next core joined with its wiring (branch 64-x; 64-w is the old twin)	2027-01-01	lazpy.16 is released
 runs/p63/rel	laz-6300: release scripts, notes, logs and checks of 1.21.0	2027-01-01	never (scripts are the pattern of the next release)
 .claude/worktrees/rel63	laz-6300: the release checkout of 1.21.0	2027-01-01	1.21.0 is public and its records are merged
 runs/p63/push	laz-6300: push check of phase 63	2027-01-01	1.21.0 is public
 runs/p64/review-built	laz-6200: scripts and patch of the as-built review	2027-01-01	lazpy.16 is released
 runs/p64/K2	laz-6200: cores and logs of the fixed lazpy.16	2027-01-01	lazpy.16 is released
+.claude/worktrees/67-l	laz-6700: lane L, the sentence and the guide text	2027-01-01	its branch is joined
+runs/p67/L	laz-6700: lane L report and its measuring scripts	2027-01-01	phase 67 is released
