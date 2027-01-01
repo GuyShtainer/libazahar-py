@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from libazahar import ArgumentError, Buttons, Circle, StateError, Thumb, _abi, _rewind, _split
+from libazahar import ArgumentError, Buttons, Circle, StateError, Thumb, _abi, _rewind, _split, wireless
 from libazahar._thumb import bend, circle_units
 from libazahar.inputs import Held, fold, held_after
 from test_p20_split import Spy
@@ -138,3 +138,7 @@ def test_no_thumb_sends_what_it_always_did_and_a_link_refuses_one(tmp_path):
     with pytest.raises(StateError, match="a thumb does not go with Wireless"):
         emu.thumb = PAD
     assert emu.thumb is None
+    emu._in_group = False
+    emu.thumb = PAD
+    with pytest.raises(StateError, match="copy 0 has a thumb: take it off"):
+        wireless.Wireless._join(None, [emu])
