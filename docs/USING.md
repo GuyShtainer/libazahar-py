@@ -911,6 +911,37 @@ Stereo shots equal the factor-1 shots of a 2D app except the right eye's colours
 factor 1 on the test app's 3D scene). Cost, measured on the test app's 3D scene at a loaded Mac: about 12% more frame
 time at factor 2 stereo; no RSS premium could be told from the run-to-run swing.
 
+**New pictures (`count_pictures`).** `emu.count_pictures()` starts a count of how often each screen shows something new:
+every finished frame is looked at beside the one before it, inside the emulator, without a copy into Python.
+
+```python
+from libazahar import Emulator
+
+with Emulator("app.3dsx", "runs/count") as emu:
+    emu.run(120)
+    with emu.count_pictures() as count:
+        emu.run(600)
+        print(count.frames, count.top, count.bottom)     # comparisons, new top pictures, new bottom pictures
+        print(count.longest_top, count.longest_bottom)   # (frames one picture stayed, its first frame), or None
+```
+
+`frames` is the number of comparisons: the first frame looked at is only what the next one is held against. `cuts` counts
+the loads, resets and rewinds that broke the sequence: no comparison is made across one, and frames that `back()` runs
+again count again. The numbers stay after `stop()`; one count at a time. It needs resolution factor 1 and a single copy,
+not a `Wireless` one. Without a count nothing is looked at.
+
+From the shell, `run --count-pictures` adds a line `pictures: new in N (top) and M (bottom) of K comparisons, longest
+still X (top) and Y (bottom) frames` (with `--json`, a key `pictures`).
+
+What the numbers do not say:
+- A still menu reads 0 and is no fault.
+- A blinking dot or a fade counts as new, so a frozen game with a blinking dot is not found.
+- Only the top screen's left eye and the bottom screen are looked at; the right eye is not counted.
+- A picture that is new here may come later on a console: this counts the emulator's frames, not speed on a 3DS.
+- Frames run with `step()` and frames run while saving a state are not counted.
+
+Cost, measured with the test app on a loaded Mac: 0.049 ms a frame more (4.5 %).
+
 ## 10. Savestates
 
 `save_state(path)` writes three files: the state, its meta and an SD snapshot (`<path>.sd`); it makes the parent
@@ -3957,6 +3988,7 @@ One line per name in `libazahar.__all__`. Units: seconds in Python, frames are g
   - `disasm(target=None, count=10, *, thumb=None)` returns `Instruction`s, `backtrace(tid=None, *, limit=64)` returns `Frame`s (section 12k); `gdb_server(port=0)` returns a `GdbServer` (section 12l).
   - `reset()`: the core's own reset (section 10b); waits up to `boot_timeout`; frame counters keep counting; a shot before the next frame raises `HostError`; a failed reload raises `BootError` and ends the instance.
   - `running`, `suspended`, `resume_app()`, `close_app(frames=600)`, `set_net(mode)`; arguments `after_end=`, `home="hold"`, `net=`, `app_memory=` (section 10e).
+  - `count_pictures()`: a count of the new pictures of each screen (`frames`, `top`, `bottom`, `longest_top`, `longest_bottom`, `cuts`, `stop()`; context manager; section 9).
   - `stats()`: a `Stats` snapshot. `close()`: stop the worker.
 - `Pool(n, app, root, **emulator_kwargs)`: `submit`, `map`, `close`; section 13.
 - `StateLibrary(file, app=None, folder=None, model=None, speedup=False, strict=False, times=None)` (`speedup`, `strict`, `times` and the properties of the same names: section 10d): the states of one INI file (section 10, "A library of states"; from 1.12.0; `model` and the property `model`: section 10d, from 1.14.0). `app` (a read-only `Path`); `status()` returns a tuple of `StateStatus` in file order (`name`, `shows`, `parent`, `fresh`, `why`, `path`, `picture`, `made`; `picture` and `made` are None until the state was made); `make(names=None, *, force=False, report=None)` returns a tuple of `MadeState` (`name`, `result`: `made`, `fresh`, `failed` or `skipped`, `why`, `seconds`, `picture_changed`), and `report` is called with each; `path(name, make=False)` returns the state file. `StateStatus` and `MadeState` are in `libazahar.library`; their fields are under the 1.x promise (fields may be added, none renamed or removed).
@@ -4084,15 +4116,23 @@ python -m libazahar speed LIB.ini [STATE ...] [--app FILE] [--frames 600] [--ste
 
 For each state (made first when it is old) it loads the state and plays `--frames` frames, without input or with
 `--steps`, three times: at once, 7 and 13 frames later. It prints per scene: draws, vertices, fills, copies and texture changes per frame,
-the frames the app drew per 60, the frames to the place (the frame count of the state: loading time), the frames to the
+the frames with draw calls per 60, the frames to the place (the frame count of the state: loading time), the frames to the
 text of an `until` in `--steps`, the vertices of the worst 5 frames, the host seconds (the last two are never warned
 about) and, with core lazpy.9, the busy ticks per frame of each CPU core that did anything. With core lazpy.14 it also
 prints the command words per frame and, with `--pixels`, the pixels filled per frame.
 
 `--save` writes the numbers. `--against` compares with saved ones and exits 1 when a scene **needs more**: above
-`--limit` percent and above the scene's noise (the spread of its three plays, printed for each scene; the waits themselves are not counted as noise of a text). Fewer frames drawn
-counts as more work, and so does a text that no longer comes. A file of another core, system, console, `speedup`, `strict` or `times`, or of other
+`--limit` percent and above the scene's noise (the spread of its three plays, printed for each scene; the waits themselves are not counted as noise of a text). Fewer frames with
+draw calls counts as more work, and so does a text that no longer comes. A file of another core, system, console, `speedup`, `strict` or `times`, or of other
 `--frames` or `--steps`, is refused: measure the old build again.
+
+**New pictures per 60.** `speed` also prints, for each scene, how often each screen showed a new picture per 60
+comparisons (a comparison is a frame beside the one before it, so a play of N frames has N-1), and the longest time one
+picture stayed (section 9; it costs 0.049 ms a frame, 4.5 %). `--against` exits 1 when a scene shows fewer new pictures
+than the saved one, beyond `--limit` and the noise: `fewer new pictures: slower, or stiller on purpose`. It may be on
+purpose (a screen that now stands still). The longest still picture is printed and never warned about. A still menu
+reads 0 and is no fault; a blinking dot or a fade counts as new, so a frozen game with a blinking dot is not found; the
+right eye is not counted; a picture that is new here may come later on a console.
 
 **Texture changes.** A draw counts 1 for each texture unit that is on with another texture (address, size or format)
 than the last draw that had this unit on. Every frame starts with none, so its first texture counts; fills and copies do

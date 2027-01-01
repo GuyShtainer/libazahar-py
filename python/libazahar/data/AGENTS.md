@@ -68,6 +68,11 @@ Same `do` to both, compare PNGs:
 - `live set s lid=closed` / `battery=1` — **`status` `lid` "closed".**
 - Read-only SD: `emu.sd_read_only(True)` (Python, not Windows); `reboot()` undoes it.
 
+**Is the screen still changing?** `emu.count_pictures()` (Python) or `run --count-pictures`: **new pictures per screen, and
+the longest still one.** `speed` prints them per 60 and exits 1 on fewer new pictures (may be on purpose). Trap: a still
+menu reads 0 (no fault); a blinking dot or fade counts as new, so a frozen game with one is not found; no right eye; a
+console may show a new picture later. Frames `back()` runs again count again. Cost: 4.5 % (0.049 ms a frame).
+
 ## Ends, crashes, HOME, network (core lazpy.10)
 `live start p $A --elf $E --stay --home hold` (also `--net on|off|loopback`; `--app-memory MB`, `.3dsx` only)
 - `live do p 'wait 30'` — **reply `events`: `{"frame":1,"kind":"start",...}`.** Kinds: start, end, jump, suspend,
