@@ -1,6 +1,6 @@
 # libazahar-py status
 
-As of 2026-12-31. v1.20.0 is the published release (laz-6100); v1.21.0 is in preparation, not published yet (laz-6300). The 1.6.0 items below are
+As of 2027-01-01. v1.21.0 is the published release (laz-6300). The 1.6.0 items below are
 the phase 15 and 16 work (laz-1500, laz-1600). The 1.5.0 items are
 the phase 10 to 13 work (laz-1000 to laz-1300); the 1.4.0 lines (phase 9, laz-901 to laz-912) stay below. The lines for
 v1.3.0 and older follow, unchanged. v1.3.0: The cores, the host's code and the Python layer are as in v1.2.0; the items new in 1.3.0
@@ -11,13 +11,14 @@ about 1.21.0, 1.20.0, 1.19.0, 1.18.0, 1.17.0, 1.16.0, 1.15.0, 1.14.0, 1.13.0, 1.
 
 ## New in 1.21.0
 
-In preparation (laz-6300; core lazpy.15 on all three systems, host ABI 18, live protocol 20).
+Published in v1.21.0 (laz-6300; core lazpy.15 on all three systems, host ABI 18, live protocol 20).
 `docs/release-notes/v1.21.0.md` says for each part what ran, on which system, and what did not.
 - An app's variables by their C names: `emu.vars`, read and write (needs the app's ELF, built with `-g`).
 - Waiting until a condition holds or a screen looks like a stored picture: `emu.wait_until`, `live wait-until`.
 - A pytest plugin: an emulator per test, stored pictures, and what a failed test leaves behind.
 - A worn pad: `emu.thumb`, `live thumb`, and `python -m libazahar stick` for a console's Circle Pad recording.
 - No new core: the core files are 1.19.0's.
+- 1.21.0 installs from GitHub on a Mac and a Windows PC up to the quickstart; GitHub's Linux test passed on the published files.
 - Not tried: a real 3DS with anything new in 1.21.0.
 
 ## New in 1.20.0
