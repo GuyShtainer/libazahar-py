@@ -122,8 +122,6 @@ runs/p60/h	laz-6000: dev cores, cost script and logs of patch 0078	2026-12-31	la
 runs/p56	laz-5600: release scripts, gates and logs of 1.18.0	2026-12-31	1.18.0 is public and checked
 runs/p61	laz-6100: briefs, plan, review and step 0 of the stick path and smoothness	2026-12-31	phase 61 is closed
 runs/p61/rel	laz-6100: release scripts, notes, logs and checks of 1.20.0	2027-01-01	never (scripts are the pattern of the next release)
-.claude/worktrees/rel61	laz-6100: the release checkout of 1.20.0	2027-01-01	1.20.0 is public and its records are merged
-.claude/worktrees/61-k2	laz-6100: lanes K2 and W2 of the second release (branch 61-w2)	2027-01-01	W2 is merged
 runs/p60/kept-cores	laz-500: built cores kept from the cleared build trees (sha256 checked)	2027-01-01	never read by a test for a month
 runs/p60/kept-diffs	laz-500: the edits of the cleared source trees	2027-01-01	never
 runs/p63/s0	laz-6300: step 0 of lane V, the comparison with GDB	2027-01-01	phase 63 is released
@@ -132,13 +130,9 @@ runs/p63/PX	laz-6300: lane PX's report and the guide text for lane W	2027-01-01	
 runs/p64	laz-6200: plan, review and lanes of phase 64	2027-01-01	phase 64 is released
 runs/p61/w2	laz-6100: lane W2's report and logs	2027-01-01	phase 61 is released
 runs/p61/review2	laz-6100: scratch of the as-built review of the pad	2027-01-01	phase 61 is released
-.claude/worktrees/64-k	laz-6200: lane K, the next core with its host and test app	2027-01-01	phase 64 is joined
-.claude/worktrees/64-l	laz-6200: lane L, three library files	2027-01-01	phase 64 is joined
 runs/p64/K	laz-6200: lane K's core trees, cores with sums, logs and report	2027-01-01	phase 64 is released; its build trees go at the lane's end
 runs/p64/L	laz-6200: lane L's report	2027-01-01	phase 64 is released
 runs/p63/W	laz-6300: lane W report	2027-01-01	phase 63 is released
-runs/p63/sim	laz-6300: dry run of the hosted job, a clone	2027-01-01	phase 63 is joined
-.claude/worktrees/63-w	laz-6300: waiting and live commands	2027-01-01	phase 63 is joined
 runs/p63/review-built	laz-6300: scripts and patch of the as-built review	2027-01-01	phase 63 is released
 runs/p64/W	laz-6200: lane W report and logs	2027-01-01	lazpy.16 is released
 .claude/worktrees/64-w	laz-6200: the next core joined with its wiring (branch 64-x; 64-w is the old twin)	2027-01-01	lazpy.16 is released
@@ -153,3 +147,6 @@ runs/p67/L	laz-6700: lane L report and its measuring scripts	2027-01-01	phase 67
 runs/p67/K	laz-6700: lane K report and its measuring scripts	2027-01-01	phase 67 is released
 runs/p67/K2	laz-6700: lane K2 report, core build tree and final cores	2027-01-01	phase 67 is released
 .claude/worktrees/67-k2	laz-6700: lane K2, core lazpy.17	2027-01-01	its branch is joined
+.claude/worktrees/rel64	laz-6200: the release checkout of 1.22.0	2027-01-01	1.22.0 is public and its records are merged
+runs/p67/F	laz-6700: report of the review's corrections	2027-01-01	phase 67 is released
+runs/p65	laz-6500: plan, briefs and reports of phase 65	2027-01-01	phase 65 is released
