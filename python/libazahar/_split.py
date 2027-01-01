@@ -41,6 +41,8 @@ class Part(NamedTuple):
     records: bytes
     events: tuple
     exact_inputs: bool
+    wanted: Optional[Tuple[Held, bytes]] = None     # with a thumb: the asked state before the part and its asked records;
+    #                                                 ``held`` and ``records`` are then what was sent
 
 
 class Cutter:
@@ -405,17 +407,18 @@ class _Loop:
         events = slice_events(self.events, done, length)
         prev = emu._held
         records, _ = fold(slice_inputs(self.inputs, done, length), length, prev, emu._home)
+        bent = emu._bend(records, prev, length, self.exact_inputs)
         before = emu.frame_total
-        data = records.tobytes()
+        data = (records if bent is None else bent[0]).tobytes()
         request: Tuple[Any, ...] = (data, bytes(batch))
         if events:
             request += (None, events)
         stopped, emu._stop = emu._stop, None
         try:
             result = emu._send_run(request, Wait(heartbeat=self.heartbeat, first_heartbeat=emu.boot_timeout), before,
-                                   None, records, prev, shot_frames, sizes)
+                                   None, records, prev, shot_frames, sizes, bent)
         except (StateError, ArgumentError, NeedsLazpyCore) as exc:
-            emu._after_refusal(str(exc), records, prev, stopped)
+            emu._after_refusal(str(exc), records, prev, stopped, bent)
             refused = refused_frame(str(exc))
             if refused is not None:                 # "frame N:" counts in the part: say the run's frame
                 # the camera events up to the refused frame have acted (on a shared frame they come first and cannot
@@ -427,7 +430,8 @@ class _Loop:
                 exc.args = (f"frame {done + refused}: " + text.split(": ", 1)[1], *exc.args[1:])
             raise
         self.died = emu._client.closed
-        part = Part(before + 1, result.frames, result.frame_open, prev, data, events, self.exact_inputs)
+        part = Part(before + 1, result.frames, result.frame_open, prev if bent is None else bent[1], data, events,
+                    self.exact_inputs, None if bent is None else (prev, records.tobytes()))
         return result, part
 
 
