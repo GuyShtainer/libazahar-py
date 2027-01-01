@@ -1317,3 +1317,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2027-01-01	1.21.0: installs read, lessons, handoff and progress	phase-63	main	opus	main	process	17:33	17:34	0.02	main loop, date
 2027-01-01	lane K: new pictures per screen counted in the host	phase-67	ac19fb0ca3ff53faa	sonnet	build	build	16:42	17:35	0.89	agent duration 3210 s
 2027-01-01	lane K2: card work and the starved thread, core lazpy.17	phase-67	a8921432a6b5a23f1	sonnet	build	build	17:36	18:30	0.91	agent duration 3264 s
+2027-01-01	1.21.0 closed, lazpy.16 joined, 1.22.0 and the review of lazpy.17 started	phase-63	main	opus	main	process	18:16	18:31	0.25	main loop, date
