@@ -17,7 +17,7 @@ the guest's data abort with pc and address, and a count in the session's report;
 A static 64-bit variable forced to an address ending in 4 and read with `__atomic_load_n`: with the switch on, the run ends
 as a data abort whose pc is the `ldrexd` and whose address is the variable; with it off, the run is as before and the
 report counts it. Plain `ldrd`/`strd` on a 4-byte address raise nothing. The speed with the switch off is unchanged.
-The plan (phase 64) is not written yet.
+The plan (phase 64) is being written.
 
 ## Evidence
 none yet
@@ -31,3 +31,4 @@ none yet
 - The architecture asks the same of `ldrex`/`strex` (4 bytes) and `ldrexh`/`strexh` (2 bytes); nobody has seen those fail on a console yet. Plain `ldrd`/`strd` on 4-byte addresses do work there and must stay allowed.
 - Not urgent for the asker, whose build now checks these addresses in the ELF. It needs a core change, so it cannot be in 1.20.0, which carries the unchanged core lazpy.15.
 - To decide in the plan: off by default or on; whether the count alone is always on (its cost in speed); the other two sizes, which could be tried on a console together with laz-5600.
+- 2027-01-01 02:56 Planning starts beside phase 63 (brief runs/p64/briefs/P.md), covered by the yes Guy gave in advance to the next features (laz-6300).
