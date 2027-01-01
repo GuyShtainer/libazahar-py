@@ -208,6 +208,9 @@ static inline void azh__frame_forget(void)
 int azh__kbd_bind(void *core_handle);
 int azh__sd_bind(void *core_handle);
 int azh__hot_bind(void *core_handle);
+/* ABI 19 (align.c, callstop.c): one optional export each */
+void azh__align_bind(void *core_handle);
+void azh__callstop_bind(void *core_handle);
 int azh__kbd_waiting(void);             /* 1: the software keyboard waits for an answer */
 void azh__kbd_after_frame(int64_t frame);       /* stamps the rows made in it */
 int azh__kbd_stop(void);                /* AZH_STOP_KEYBOARD when it waited at the end of the last frame, else -1 */

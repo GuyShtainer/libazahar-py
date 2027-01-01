@@ -66,9 +66,9 @@ int azh__fault_note(azh_fault_acc *a, int64_t frame, int n, uint32_t addr, uint3
  * reason addr value size pc pc_exact core tid frame_done. */
 #define AZH_DBG_REC_WORDS 9u
 typedef struct { uint32_t reason, addr, value, size, pc, pc_exact, core, tid, frame_done; } azh_dbg_rec;
-/* 0 and *r filled, or AZH_E_CORE (err says why) for a reason that is not 8, 9 or 10 or a frame_done above 1 */
+/* 0 and *r filled, or AZH_E_CORE (err says why) for a reason that is not 8, 9, 10 or 14 or a frame_done above 1 */
 int azh__dbg_rec_decode(const uint32_t words[AZH_DBG_REC_WORDS], azh_dbg_rec *r, char *err, size_t cap);
-/* the core's reason (8, 9, 10) as the AZH_STOP_* code, else -1 */
+/* the core's reason (8, 9, 10, 14) as the AZH_STOP_* code, else -1 */
 int azh__dbg_stop_reason(uint32_t core_reason);
 /* 1 when the frame the record stopped in was submitted (it counts as a completed frame); a record of 0 or NULL is no stop: 1 */
 int azh__dbg_frame_done(const azh_dbg_rec *r);

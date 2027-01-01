@@ -15,7 +15,7 @@ pass to `azh_open`), MoltenVK, and the headers `tools/fetch.sh` puts in `vendor/
 
 ## The ABI version and the layout
 
-`AZH_ABI_VERSION` is 18 (`host/azhost.h`). `azh_abi_layout_sized(out, size)` fills an `azh_layout` with the size of every
+`AZH_ABI_VERSION` is 19 (`host/azhost.h`). `azh_abi_layout_sized(out, size)` fills an `azh_layout` with the size of every
 struct, the map's size and offsets, and one `fields[]` row (name, offset, size) per struct member. `size` is the caller's
 own `sizeof(azh_layout)`: any other size is `AZH_E_ARG` with both sizes in the text, and nothing is written. A caller checks
 the rows against its own view at load time, as `python/libazahar/_abi.py` does, and refuses a host whose layout differs.
@@ -112,6 +112,10 @@ error.
 | `azh_sd_fault_state` | (ABI 18, core lazpy.15) the failure that is set now and what is left before it | `host/azhost.h` |
 | `azh_hot` | (ABI 18, core lazpy.15, JIT only) starts, stops, clears, holds or resumes counting time by block of code | `host/azhost.h` |
 | `azh_hot_read` | (ABI 18, core lazpy.15) the rows of that count | `host/azhost.h` |
+| `azh_align` | (ABI 19, core lazpy.16) fills `azh_align_info`: `loads` and `stores` (64-bit atomics since boot at an address that does not divide by 8), then `addr`, `kind` (0 none, 1 load, 2 store) and guest `tid` of the first one | `host/azhost.h` |
+| `azh_break_call` | (ABI 19, core lazpy.16, JIT only) `(op, kind, number, port)`: adds, removes or clears (`AZH_DBG_*`) a stop before a system call; `AZH_CALLSTOP_SVC` (`number` is the call), `_PORT`, `_PORT_WORD`, `_WORD` (`number` is the request's first command word). At most 8; a ninth, an unknown kind or a port that is not 1 to 11 printable ASCII is `AZH_E_ARG`. A hit ends the run with `AZH_STOP_CALL` (14, `"call"`), pc on the `svc`; the next run makes the call. A load or a reset empties the list and the host sends it again | `host/azhost.h` |
+| `azh_cover_ran_watch` | (ABI 19, core lazpy.16) like `azh_cover_watch`, for the second table: the ARM instructions that ran, conditional ones other than branches left out | `host/azhost.h` |
+| `azh_cover_ran_read` | (ABI 19, core lazpy.16) the marks of the second table, as `azh_cover_read` | `host/azhost.h` |
 | `azh_abi_layout` | fills the head of the layout record (the sizes and offsets before `fields[]`), `n_fields` 0 | `host/azhost.h` |
 | `azh_abi_layout_sized` | (ABI 11) fills the whole layout record, rows included, when `size` is this host's `sizeof(azh_layout)` | `host/azhost.h` |
 | `azh_error` | the last error text | `host/azhost.h` |

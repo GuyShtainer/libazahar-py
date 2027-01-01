@@ -227,6 +227,7 @@ static const struct { const char *name; int32_t offset; int32_t size; } field_ro
     { "const.AZH_STOP_APP_ENDED", (int32_t)AZH_STOP_APP_ENDED, 0 },
     { "const.AZH_STOP_APP_CRASHED", (int32_t)AZH_STOP_APP_CRASHED, 0 },
     { "const.AZH_STOP_KEYBOARD", (int32_t)AZH_STOP_KEYBOARD, 0 },
+    { "const.AZH_STOP_CALL", (int32_t)AZH_STOP_CALL, 0 },
     { "const.AZH_DBG_ADD", (int32_t)AZH_DBG_ADD, 0 },
     { "const.AZH_DBG_DEL", (int32_t)AZH_DBG_DEL, 0 },
     { "const.AZH_DBG_CLEAR", (int32_t)AZH_DBG_CLEAR, 0 },

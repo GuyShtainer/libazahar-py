@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define AZH_ABI_VERSION 18                      /* 18: scripted keyboard answers and SD card failures (core lazpy.15): azh_keyboard_*, azh_sd_fault*, AZH_STOP_KEYBOARD, azh_hot*; 17: drawing times with covered pixels (core lazpy.14); 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 15: what the application does, HOME with the program held, the guest network, quiet crashes; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
+#define AZH_ABI_VERSION 19                      /* 19: badly aligned 64-bit atomics, a stop at a chosen call, which instructions ran (core lazpy.16): azh_align, azh_break_call, AZH_STOP_CALL, azh_cover_ran_*; 18: scripted keyboard answers and SD card failures (core lazpy.15): azh_keyboard_*, azh_sd_fault*, AZH_STOP_KEYBOARD, azh_hot*; 17: drawing times with covered pixels (core lazpy.14); 16: counted debugger hits and numbered slices (core lazpy.13): azh_past_set, azh_past_read; 15: what the application does, HOME with the program held, the guest network, quiet crashes; 14: which code ran and the busy ticks (core lazpy.9): azh_cover_watch, azh_cover_read, azh_busy; a state of the other console is refused before anything changes; 13: the call log and the draw list (core lazpy.7): azh_calls_watch, azh_draw_watch, azh_draw_list; 12: the system controls (core lazpy.6): azh_lid_*, azh_battery_*, azh_power_press, azh_voice_*, azh_tex_*, azh_read_phys, azh_slider, azh_steps, azh_cycles, azh_cheat_*; 11: azh_camera, azh_nfc_place, azh_nfc_remove, azh_nfc_state, azh_nfc_read, azh_events (core lazpy.5), azh_result.frame_open, AZH_MAX_FIELDS 256; 10: azh_regs, azh_set_reg, azh_step, azh_break, azh_watch, stops 8-10, the stop_* result fields, completed-frame counting, stereo touch in left-eye coordinates (core lazpy.4); 9: azh_mic_feed, azh_mic_info, the right eye (AZH_SCREEN_RIGHT/ALL, the crop mode from citra_render_3d); 8: the input record grows to 15 ints (accel, gyro), the sensor interface; 7: azh_reset, azh_mem_probe; 6: exact inputs, C-stick, fault stop (core lazpy.3); 5: audio capture;
                                                    4: azh_threads (core lazpy.2) */
 #define AZH_STATE_META_ABI 3                    /* the abi= of a state's meta file: states did not change in 4 or 5 */
 
@@ -29,7 +29,8 @@ enum { AZH_STOP_FRAMES = 0, AZH_STOP_SD_TEXT = 1, AZH_STOP_DEBUG_TEXT = 2, AZH_S
        AZH_STOP_WATCHPOINT = 9 /* ABI 10: a watchpoint hit (core with lazpy_watch) */,
        AZH_STOP_THREAD_SWITCH = 10 /* ABI 10: a step ended because the stepped thread blocked or exited */,
        AZH_STOP_APP_ENDED = 11, AZH_STOP_APP_CRASHED = 12,     /* ABI 15: the program ended, or crashed */
-       AZH_STOP_KEYBOARD = 13 };                               /* ABI 18: the software keyboard waits for an answer */
+       AZH_STOP_KEYBOARD = 13,                                 /* ABI 18: the software keyboard waits for an answer */
+       AZH_STOP_CALL = 14 };      /* ABI 19: a listed system call is about to be made (core lazpy.16, azh_break_call) */
 enum { AZH_DBG_ADD = 1, AZH_DBG_DEL = 2, AZH_DBG_CLEAR = 3 };    /* ABI 10: the op of azh_break and azh_watch */
 enum { AZH_WATCH_READ = 1, AZH_WATCH_WRITE = 2, AZH_WATCH_RW = 3 };   /* ABI 10: the kind of azh_watch (a bit mask) */
 #define AZH_REGS_N 84                          /* ABI 10: r0-r15, cpsr, 64 VFP words, fpscr, fpexc, then word 83 = the tid the core read (0xFFFFFFFF from an older core) */
@@ -606,6 +607,33 @@ AZH_SIZE_IS(azh_hot_info, 24);
 
 int azh_hot(int32_t op);
 int azh_hot_read(uint64_t first, azh_hot_row *out, int32_t max, azh_hot_info *info);
+
+/* ABI 19, core lazpy.16 (a core without the export: AZH_E_NEEDS_LAZPY_CORE). Booted.
+ * azh_align: LDREXD and STREXD at an address that does not divide by 8, counted since the boot, replays of a rewind
+ * included: how many loads and stores, and the address, kind (1 load, 2 store; 0 none yet) and guest thread of the
+ * first. The count names no instruction: boot with the core option citra_lazpy_align_stop=on and the program ends as a
+ * data abort at the first one (AZH_E_UNSUPPORTED here then if the interpreter runs). The 4- and 2-byte forms are not
+ * looked at. */
+typedef struct { uint32_t loads, stores, addr, kind, tid; } azh_align_info;
+AZH_SIZE_IS(azh_align_info, 20);
+int azh_align(azh_align_info *out);
+
+/* ABI 19, core lazpy.16, JIT only: stop before a chosen system call is made. op AZH_DBG_ADD / _DEL / _CLEAR. kind
+ * AZH_CALLSTOP_SVC: `number` is the system call; _PORT: any request to port `port`; _PORT_WORD: a request to `port` whose
+ * first command word is `number`; _WORD: a request with that word to any port. `port` (1 to 11 printable letters) is
+ * read for _PORT and _PORT_WORD only, `number` for all but _PORT. At most AZH_CALL_STOPS_MAX. A hit ends azh_run with
+ * AZH_STOP_CALL: stop_addr = the system call, stop_value = the request's first command word (else 0), stop_pc = the SVC
+ * instruction, which has not run; the next azh_run makes the call. A load or a reset empties the list. */
+enum { AZH_CALLSTOP_SVC = 1, AZH_CALLSTOP_PORT = 2, AZH_CALLSTOP_PORT_WORD = 3, AZH_CALLSTOP_WORD = 4 };
+#define AZH_CALL_STOPS_MAX 8
+int azh_break_call(int32_t op, uint32_t kind, uint32_t number, const char *port);
+
+/* ABI 19, core lazpy.16: which ARM instructions ran. As azh_cover_watch and azh_cover_read (same range rules, a table
+ * of its own), but bit n = the ARM instruction at start + 4n was translated to run: every unconditional one of a block
+ * that ran, and B, BL, BX and BLX whatever their condition. A conditional instruction other than those, and Thumb code,
+ * get no mark. */
+int azh_cover_ran_watch(uint32_t start, uint32_t bytes);
+int azh_cover_ran_read(uint8_t *out, uint32_t cap);
 
 const char *azh_error(void);
 

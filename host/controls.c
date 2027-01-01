@@ -44,6 +44,7 @@ static struct {
     int (*gpu_load)(uint32_t *out, uint32_t words);
     int (*cover_watch)(void *bits, uint32_t start, uint32_t bytes);
     int (*busy)(uint64_t *out);
+    int (*cover_ran)(void *bits, uint32_t start, uint32_t bytes);
 } fn;
 
 #define PART_MAX 4
@@ -79,6 +80,7 @@ static const part_t parts[] = {
     { 1, { "lazpy_gpu_load" }, { AT(gpu_load) }, "lazpy_gpu_load" },
     { 1, { "lazpy_cover_watch" }, { AT(cover_watch) }, "lazpy_cover_watch" },
     { 1, { "lazpy_busy" }, { AT(busy) }, "lazpy_busy" },
+    { 1, { "lazpy_cover_ran" }, { AT(cover_ran) }, "lazpy_cover_ran" },
 };
 #define PARTS ((int)(sizeof parts / sizeof parts[0]))
 
@@ -95,10 +97,12 @@ static struct {
     size_t calls_bytes;
     int calls_mode, draws;
     uint32_t cover_start, cover_bytes;  /* cover_bytes 0 = the code watch is off */
-} kept = { { -1, -1, -1 }, -1, { -1, -1 }, 0u, 0, 0, { 0 }, NULL, 0u, AZH_CALLS_OFF, 0, 0u, 0u };
+    uint32_t ran_start, ran_bytes;      /* ABI 19: the same for the instructions that ran */
+} kept = { { -1, -1, -1 }, -1, { -1, -1 }, 0u, 0, 0, { 0 }, NULL, 0u, AZH_CALLS_OFF, 0, 0u, 0u, 0u, 0u };
 
 /* ABI 14: the marks of the largest code region, one bit for 4 bytes; the pages cost nothing until something is watched */
 static uint8_t cover_bits[(AZH_CODE_END - AZH_CODE_BASE) / 32u];
+static uint8_t ran_bits[(AZH_CODE_END - AZH_CODE_BASE) / 32u];
 
 static void (*real_run)(void);          /* retro_run while textures, calls or draws are watched, else NULL */
 
@@ -153,6 +157,8 @@ void azh__controls_forget(void)
     kept.draws = 0;
     kept.cover_start = 0u;
     kept.cover_bytes = 0u;
+    kept.ran_start = 0u;
+    kept.ran_bytes = 0u;
     hook_update();
     memset(kept.cheat, 0, sizeof kept.cheat);
     code_start = AZH_CODE_BASE;
@@ -491,6 +497,47 @@ int azh_cover_read(uint8_t *out, uint32_t cap)
     return (int)n;
 }
 
+int azh_cover_ran_watch(uint32_t start, uint32_t bytes)
+{
+    int rc = gate_core("azh_cover_ran_watch", fn.cover_ran != NULL, 1, "lazpy.16");
+    int core_rc;
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    if (bytes > AZH_CODE_END - AZH_CODE_BASE) {
+        return bad_arg("azh_cover_ran_watch");
+    }
+    core_rc = fn.cover_ran(bytes == 0u ? NULL : ran_bits, start, bytes);
+    if (core_rc == 0) {                 /* between frames: the core marks nothing before the next one */
+        memset(ran_bits, 0, cover_length(bytes));
+        kept.ran_start = start;
+        kept.ran_bytes = bytes;
+    } else if (core_rc == -1) {
+        kept.ran_bytes = 0u;          /* the core says it is off then */
+    }
+    return core_result("azh_cover_ran_watch", core_rc, 0);
+}
+
+int azh_cover_ran_read(uint8_t *out, uint32_t cap)
+{
+    int rc = gate_core("azh_cover_ran_read", fn.cover_ran != NULL, 0, "lazpy.16");
+    size_t n;
+
+    if (rc != AZH_OK) {
+        return rc;
+    }
+    if (kept.ran_bytes == 0u) {
+        return azh_fail(AZH_E_ORDER, "azh_cover_ran_read: the instruction watch is off (azh_cover_ran_watch)");
+    }
+    n = cover_length(kept.ran_bytes);
+    if (out == NULL || (size_t)cap < n) {
+        return bad_arg("azh_cover_ran_read");
+    }
+    memcpy(out, ran_bits, n);
+    return (int)n;
+}
+
 int azh_busy(uint64_t out[4])
 {
     int rc = gate_core("azh_busy", fn.busy != NULL, 1, "lazpy.9");
@@ -665,6 +712,9 @@ void azh__controls_reapply(void)
     }
     if (kept.cover_bytes != 0u) {                  /* the marks stay; the core translates anew, as after a load */
         sent("the code watch", fn.cover_watch(cover_bits, kept.cover_start, kept.cover_bytes));
+    }
+    if (kept.ran_bytes != 0u) {
+        sent("the instruction watch", fn.cover_ran(ran_bits, kept.ran_start, kept.ran_bytes));
     }
 }
 

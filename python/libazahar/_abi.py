@@ -79,10 +79,14 @@ AZH_TID_STOPPED = 0xFFFFFFFF
 AZH_BREAK_MAX = 64
 AZH_FAULT_LOAD = 1
 AZH_FAULT_STORE = 2
-AZH_ABI_VERSION = 18
+AZH_ABI_VERSION = 19
 AZH_HOT_STOP, AZH_HOT_START, AZH_HOT_CLEAR, AZH_HOT_HOLD, AZH_HOT_RESUME = range(5)
 # ABI 18 (core lazpy.15): scripted keyboard answers and SD card failures, azhost.h's AZH_KEY_* and AZH_SD_* blocks
 AZH_STOP_KEYBOARD = 13
+# ABI 19 (core lazpy.16): a stop before a chosen system call, azhost.h's AZH_CALLSTOP_* and azh_break_call
+AZH_STOP_CALL = 14
+AZH_CALLSTOP_SVC, AZH_CALLSTOP_PORT, AZH_CALLSTOP_PORT_WORD, AZH_CALLSTOP_WORD = 1, 2, 3, 4
+AZH_CALL_STOPS_MAX = 8
 AZH_KEY_OK, AZH_KEY_CANCEL, AZH_KEY_MIDDLE = 0, 1, 2
 AZH_KEY_SCRIPTED, AZH_KEY_GIVEN, AZH_KEY_REFUSED, AZH_KEY_APP_AGAIN, AZH_KEY_APP_CLOSED = 1, 2, 4, 8, 16
 (AZH_KEY_RULE_NONE, AZH_KEY_RULE_LENGTH, AZH_KEY_RULE_MEMORY, AZH_KEY_RULE_EMPTY, AZH_KEY_RULE_BLANK,
@@ -142,6 +146,7 @@ STOP_NAMES: Dict[int, str] = {
     AZH_STOP_FAULT: "fault", AZH_STOP_BREAKPOINT: "breakpoint", AZH_STOP_WATCHPOINT: "watchpoint",
     AZH_STOP_THREAD_SWITCH: "thread_switch",
     AZH_STOP_APP_ENDED: "app_ended", AZH_STOP_APP_CRASHED: "app_crashed", AZH_STOP_KEYBOARD: "keyboard",
+    AZH_STOP_CALL: "call",
 }
 
 
@@ -274,6 +279,13 @@ class HotInfo(ctypes.Structure):
 
     _fields_ = [("total", ctypes.c_uint64), ("rows", ctypes.c_uint64), ("on", ctypes.c_uint32),
                 ("held", ctypes.c_uint32)]
+
+
+class AlignInfo(ctypes.Structure):
+    """azh_align_info (ABI 19): 64-bit atomics at an address that does not divide by 8, since the boot."""
+
+    _fields_ = [("loads", ctypes.c_uint32), ("stores", ctypes.c_uint32), ("addr", ctypes.c_uint32),
+                ("kind", ctypes.c_uint32), ("tid", ctypes.c_uint32)]
 
 
 _STRUCTS: Dict[str, type] = {"shot": ShotReq, "watch": Watch, "batch": Batch, "result": Result, "stats": Stats,

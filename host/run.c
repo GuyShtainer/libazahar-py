@@ -445,7 +445,7 @@ static const char *stop_name(int reason)
     static const char *const names[] = { "frames", "sd_text", "debug_text", "guest_break", "guest_exited",
                                          "guest_error", "wall_limit", "fault", "breakpoint", "watchpoint",
                                          "thread_switch", "app_ended",
-                                         "app_crashed", "keyboard" };
+                                         "app_crashed", "keyboard", "call" };
 
     return (reason >= 0 && reason < (int)(sizeof names / sizeof names[0])) ? names[reason] : "unknown";
 }
