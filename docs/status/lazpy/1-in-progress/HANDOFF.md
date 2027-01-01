@@ -1,19 +1,19 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 01:59 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. Release 1.20.0 (laz-6100) is on its last checks: the branch release-1.20.0 on GitHub is at an older commit, the checkout .claude/worktrees/rel61 two commits further (an older commit, not pushed); no tag and no release yet. Guy sleeps since 01:50: night rules (ask nothing) until his good morning.
+As of: 2027-01-01 02:03 (main loop). 1.19.0 is public; main on GitHub is eccd3d9d. Release 1.20.0 (laz-6100) is on its last checks: the branch release-1.20.0 on GitHub is at an older commit, the checkout .claude/worktrees/rel61 four commits further (an older commit, its texts are final; not pushed); no tag and no release yet. Guy sleeps since 01:50: night rules (ask nothing) until his good morning.
 This file, in worktree .claude/worktrees/54-int (branch 54-int), is the current one; the copy on main in the main folder is older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6100: the staged files of an older commit are checked again (pre-2.run), then installed fresh on the Mac and the PC, with the full suite on the PC | runs/p61/rel/installs.run, clone-mac.run, clone-pc.run | main | install.ok holds a mac and a pc line, or a script says STOP |
-| laz-6100: GitHub's Linux test 53057167003 and Windows test 53057176346 of an older commit | GitHub, branch release-1.20.0 | main | both completed |
+| laz-6100: the staged files of an older commit are checked again (pre-3.run), then installed fresh on the Mac and the PC, with the full suite on the PC | runs/p61/rel/installs.run, clone-mac.run, clone-pc.run | main | install.ok holds a mac and a pc line, or a script says STOP |
+| laz-6100: GitHub's Linux test 53057167003 of an older commit (the Windows test 53057176346 passed) | GitHub, branch release-1.20.0 | main | it completed |
 | laz-6100, second release: lane W2, the pad wired in, `stick`, protocol 19 (brief runs/p61/briefs/W2.md) | .claude/worktrees/61-k2, branch 61-w2 on top of lane K2 (f659c4f9, done, not merged) | a193ae7283bf2a473 | runs/p61/w2/report-w2.md is written |
 
 ## Next steps, in order
 1. laz-6100, release 1.20.0, all from runs/p61/rel (order: REPORT.md section 4, steps 0 to 6 done, 7 runs):
-   - After the installs: fill the 2 TODO(result) lines of docs/release-notes/v1.20.0.md in rel61 with what ran, commit, `sh stage.sh runs/release/v1.20.0`, `sh pre.sh` (a new commit needs new files; see how runs/p60/rel did it after its own notes commit, install.ok included).
+   - The notes and STATUS.md already say that the installs and GitHub's tests passed. If one of them fails, correct those lines first: a new commit needs `stage.sh runs/release/v1.20.0`, `pre.sh` and `installs.sh` again.
    - Write word-publish only when the gates passed: Guy's standing word covers push and publish then, at night too (memory move-forward-is-not-push.md; quote it there). `push.sh p2`, `ci-gate.sh`.
    - The agent release-legal-audit on the final commit (writes audit.ok with the "HEAD digest" line), then `release-all.sh`, then order 11.
    - `push.sh p3` also deletes the branch release-1.20.0 on GitHub: that needs his own yes, so by night push the texts and keep the branch.
