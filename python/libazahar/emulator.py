@@ -568,6 +568,7 @@ class Emulator:
     _title_boot: Optional[int] = None       # the title id of the booted app, and of the one that runs now
     _title_now: Optional[int] = None
     _user_closed = False                    # close() was called: reboot() is over
+    _sent_frame = 0                         # the frame number ``_sent`` was made for
     _stop: Optional[StopInfo] = None        # the last debug stop; cleared by the next run, a load or a reset
     _open_frame = 0                         # 1 when that stop left a frame open (says nothing while _stop is None)
     _cutters: Tuple[_split.Cutter, ...] = ()        # the batch splitter's state: see _split.py
@@ -1299,7 +1300,8 @@ class Emulator:
         if self._thumb is None:
             return None
         before = self.frame_total
-        sent, _ = bend(self._thumb, records, prev, self._sent, before, frames, bool(exact_inputs))
+        sent, _ = bend(self._thumb, records, prev, self._sent, before, frames, bool(exact_inputs),
+                       self._sent is not None and self._sent_frame == before + 1)
         self._unfolded = (sent, before)
         return sent, prev if self._sent is None else self._sent, before
 
@@ -1309,7 +1311,7 @@ class Emulator:
         if bent is None:
             return
         sent, core, before = bent
-        self._sent, self._unfolded = held_after(sent, frames, core), None
+        self._sent, self._unfolded, self._sent_frame = held_after(sent, frames, core), None, before + frames
         self._log_sent(sent, before, frames)
 
     def _log_sent(self, sent: Any, before: int, frames: int) -> None:
@@ -1328,6 +1330,7 @@ class Emulator:
         the core's). Without a thumb the core is given the wanted state."""
         core = self._held
         wanted = core if wanted is None else wanted
+        self._sent_frame = self.frame_total + (1 if self._frame_is_open() else 0)
         if self._thumb is not None:
             self._held, self._sent = wanted, core
             return
@@ -2176,6 +2179,7 @@ class Emulator:
         self._client.request("reset", (), Wait(total=self.boot_timeout))
         self._starts += 1
         self._forget_guest()
+        self._unbend()
         if self._net != self._net_boot:             # set_net stays, whatever the core's reload did with it
             self._control("net_mode", NET_MODES[self._net])
         self._ask_title()

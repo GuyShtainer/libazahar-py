@@ -546,17 +546,20 @@ class Rewinder(_split.Cutter):
         emu._drop_domains()
         self._busy = self._keep_files = True
         # the replay sends what was sent then and never bends it: the thumb is off and ``_held`` is the core's state
-        thumb, asked = emu._thumb, emu._held
+        thumb, asked, sent, loaded = emu._thumb, emu._held, emu._sent, False
         emu._held, emu._sent, emu._thumb = emu._core_held(), None, None
         try:
             with _hot.held(emu):
                 self._set_card(point)
                 self._load(point)
+                loaded = True
                 self._replay_to(point, target)
         finally:
             self._busy = False
             emu._thumb = thumb
-            if not client.closed and not client.reply_pending:
+            if not loaded:
+                emu._held, emu._sent = asked, sent
+            elif not client.closed and not client.reply_pending:
                 emu._take_input(point.journal.wanted_at(emu.frame_total) if emu.frame_total > point.frame else asked)
             if not client.closed and not client.reply_pending:
                 self._keep_files = False

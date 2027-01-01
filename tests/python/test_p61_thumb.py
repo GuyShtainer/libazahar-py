@@ -25,10 +25,11 @@ def at(x, y):
 
 
 def one_frame(thumb, wanted, last=None, exact=False, frame_total=0):
-    """The sent state after one frame that wants ``wanted`` (an item) after the core held ``last`` (units, or None)."""
-    sent = None if last is None else Held(circle_x=circle_value(last[0]), circle_y=circle_value(last[1]))
-    records, _ = fold([(1, wanted)], 1, Held())
-    return bend(thumb, records, Held(), sent, frame_total, 1, exact)[1]
+    """The sent state after one frame that wants ``wanted`` (an item); the frame before wanted ``last`` (units; None:
+    nothing was sent yet)."""
+    held = Held() if last is None else Held(circle_x=circle_value(last[0]), circle_y=circle_value(last[1]))
+    records, _ = fold([(1, wanted)], 1, held)
+    return bend(thumb, records, held, None if last is None else held, frame_total, 1, exact)[1]
 
 
 def units(state):
@@ -66,8 +67,9 @@ def test_every_unit_survives_the_core_s_rounding():
     # exact off: the core averages, the thumb does not; no last position: the first frame arrives whole
     (Thumb(), (103, -103), (0, 0), False, (103, -103)),
     (Thumb(), (103, -103), None, True, (103, -103)),
-    # all but jitter: 154 pulled to 140, rest to (145, -3); reads 145, 108, 71 and -3, -2, -1
-    (Thumb(rest=(5, -3), reach=140), (154, 0), (0, 0), True, (108, -2)),
+    # all but jitter: 154 pulled to 140, rest to (145, -3); the frame before, wanted neutral, is (5, -3) with the rest:
+    # reads 145, 109, 73 and -3, -3, -3
+    (Thumb(rest=(5, -3), reach=140), (154, 0), (0, 0), True, (109, -3)),
 ])
 def test_each_part_of_the_bend(thumb, wanted, last, exact, sent):
     assert units(one_frame(thumb, at(*wanted), last, exact)) == sent
@@ -79,11 +81,26 @@ def test_jitter_is_fixed_by_seed_frame_and_axis():
     assert drawn == [(-3, -2), (2, -3), (-1, -1), (2, 1), (-2, -2), (-1, -2)]    # the same on every computer
     both = one_frame(Thumb(jitter=3, seed=7, cstick=Thumb(jitter=3, seed=7)), at(0, 0))
     assert (cstick_units(both.cstick_x), cstick_units(both.cstick_y)) != units(both)
-    # all together: the hand-worked (108, -2) from above, then seed 7's draw of frame 1, which is (-1, 0)
+    # all together: the hand-worked (109, -3) from above, then seed 7's draw of frame 1, which is (-1, 0)
     everything = Thumb(rest=(5, -3), jitter=1, reach=140, seed=7)
-    assert units(one_frame(everything, at(154, 0), (0, 0), True)) == (107, -2)
+    assert units(one_frame(everything, at(154, 0), (0, 0), True)) == (108, -3)
     # the limit comes after the jitter (frame 2 draws +2 in x)
     assert units(one_frame(idle, at(154, 0), frame_total=1))[0] == 154
+
+
+@pytest.mark.parametrize("thumb, asked, sent", [
+    (Thumb(), 154, [114, 154, 154]), (Thumb(), 100, [74, 100, 100]), (Thumb(), 1, [0, 1, 1]),
+    (Thumb(reach=140), 154, [104, 140, 140]),
+])
+def test_a_held_position_arrives_whole_in_the_second_frame(thumb, asked, sent):
+    records, _ = fold([(1, at(asked, 0))], 3, Held())
+    states, held, state = [], Held(), Held()
+    for frame in range(3):                                          # one frame a batch, as a script may run them
+        part = records if frame == 0 else fold([], 1, held)[0]
+        _, state = bend(thumb, part, held, state, frame, 1, True)
+        held = held_after(records, frame + 1, Held())
+        states.append(units(state)[0])
+    assert states == sent
 
 
 def test_the_cstick_has_its_own_numbers_and_is_never_averaged():
@@ -150,6 +167,11 @@ def test_a_bad_field_is_named_and_the_user_s_file_is_read(tmp_path):
             Thumb.read(pads, name)
     with pytest.raises(ArgumentError, match="cannot read the pad file .*absent.ini"):
         Thumb.read(tmp_path / "absent.ini", "made-up")
+    with pytest.raises(ArgumentError, match="cannot read the pad file"):
+        Thumb.read(str(pads) + "\0", "made-up")
+    pads.write_bytes(b"#" * 70000)
+    with pytest.raises(ArgumentError, match="^pad file .*pads.ini: more than 65536 bytes"):
+        Thumb.read(pads, "made-up")
 
 
 # ---- T5: the console's recording ----

@@ -15,7 +15,6 @@ import re
 import struct
 from array import array
 from dataclasses import dataclass, replace
-from pathlib import Path
 from typing import Optional, Tuple, Union
 
 from . import _abi
@@ -32,6 +31,7 @@ _FRAME_TICKS = 4481136              # one screen frame (gpu.h, FRAME_TICKS)
 _FLOAT = struct.Struct("f")
 _WHOLE = re.compile(r"^-?[0-9]{1,19}$")
 _KEYS = ("rest", "jitter", "reach", "seed", "cstick")
+_MAX_FILE = 65536                   # bytes of a pad file
 
 
 def _single(value: float) -> float:
@@ -105,9 +105,14 @@ class Thumb:
         parser = configparser.ConfigParser(interpolation=None, inline_comment_prefixes=("#", ";"),
                                            default_section="\0")
         try:
-            parser.read_string(Path(file).read_text(encoding="utf-8-sig"), source=str(file))
-        except (OSError, UnicodeError, configparser.Error) as exc:
+            with open(file, "rb") as handle:
+                data = handle.read(_MAX_FILE + 1)
+            if len(data) <= _MAX_FILE:
+                parser.read_string(data.decode("utf-8-sig"), source=str(file))
+        except (OSError, ValueError, configparser.Error) as exc:      # ValueError: not UTF-8, a NUL in the name
             raise ArgumentError(f"cannot read the pad file {file}: {getattr(exc, 'strerror', None) or exc}") from exc
+        if len(data) > _MAX_FILE:
+            raise ArgumentError(f"pad file {file}: more than {_MAX_FILE} bytes")
         return cls._section(parser, file, name, nested=False)
 
     @classmethod
@@ -167,12 +172,16 @@ def _side(position: int, jitter: int, limit: int) -> int:
     return max(-limit, min(limit, position + jitter))
 
 
+def _place(thumb: Thumb, wanted: Tuple[int, int]) -> Tuple[int, int]:
+    x, y = _pull(circle_units(wanted[0]), circle_units(wanted[1]), thumb.reach)
+    return _side(x + thumb.rest[0], 0, CIRCLE_MAX), _side(y + thumb.rest[1], 0, CIRCLE_MAX)
+
+
 def _circle(thumb: Thumb, wanted: Tuple[int, int], last: Optional[Tuple[int, int]], frame: int,
             exact_inputs: bool) -> Tuple[int, int]:
-    x, y = _pull(circle_units(wanted[0]), circle_units(wanted[1]), thumb.reach)
-    x, y = x + thumb.rest[0], y + thumb.rest[1]
+    x, y = _place(thumb, wanted)
     if exact_inputs and last is not None:       # without exact inputs the core averages; never both
-        x, y = _averaged(x, circle_units(last[0])), _averaged(y, circle_units(last[1]))
+        x, y = (_averaged(*pair) for pair in zip((x, y), _place(thumb, last)))
     return (circle_value(_side(x, _draw(thumb.seed, frame, 0, thumb.jitter), CIRCLE_MAX)),
             circle_value(_side(y, _draw(thumb.seed, frame, 1, thumb.jitter), CIRCLE_MAX)))
 
@@ -185,16 +194,18 @@ def _cstick(thumb: Thumb, wanted: Tuple[int, int], frame: int) -> Tuple[int, int
 
 
 def bend(thumb: Optional[Thumb], records: "array[int]", held: Held, sent: Optional[Held], frame_total: int,
-         frames: int, exact_inputs: bool) -> Tuple["array[int]", Optional[Held]]:
+         frames: int, exact_inputs: bool, first_sent: bool = False) -> Tuple["array[int]", Optional[Held]]:
     """The records to send for the wanted records of one batch, and the sent state after its last frame.
 
     ``records`` is what ``inputs.fold(inputs, frames, held)`` gave: 15 ints a record, frames 1..``frames``. ``held`` is
     the *wanted* state before the batch. ``sent`` is the state the core holds from the frame before (None: nothing was
-    bent yet, the core holds ``held`` and the first frame is not averaged). ``frame_total`` counts the frames before the
-    batch: frame n draws its jitter for number ``frame_total + n``. A record comes out only for a frame whose sent state
-    differs from the one before. With ``thumb`` None, ``records`` and ``sent`` come back as they are. A batch cut in
-    parts gives the same records when each part gets its own slice, ``held``, ``sent`` and ``frame_total``.
-    ArgumentError when more than 1,000,000 records would come out."""
+    bent yet, the core holds ``held`` and the first frame is not averaged). With exact inputs a frame's mean starts
+    from the frame before's wanted position (reach and rest applied). ``first_sent``: ``sent`` was made for the batch's
+    first frame (a debug stop or a refusal left the guest in it), which is left alone if it still wants ``held``.
+    ``frame_total`` counts the frames before the batch: frame n draws its jitter for number ``frame_total + n``. A
+    record comes out only for a frame whose sent state differs from the one before. With ``thumb`` None, ``records``
+    and ``sent`` come back as they are. A batch cut in parts gives the same records when each part gets its own slice,
+    ``held``, ``sent`` and ``frame_total``. ArgumentError when more than 1,000,000 records would come out."""
     if thumb is None:
         return records, sent
     step = _abi.AZH_INPUT_INTS
@@ -203,10 +214,12 @@ def bend(thumb: Optional[Thumb], records: "array[int]", held: Held, sent: Option
     out = array("i")
     at = count = 0
     for frame in range(1, frames + 1):
+        last = None if sent is None and frame == 1 else (wanted.circle_x, wanted.circle_y)
         if at < len(records) and records[at] == frame:
             wanted = Held(*records[at + 1:at + step])
             at += step
-        last = None if sent is None and frame == 1 else (now.circle_x, now.circle_y)
+        if first_sent and frame == 1 and wanted == held:
+            continue
         circle = _circle(thumb, (wanted.circle_x, wanted.circle_y), last, frame_total + frame, exact_inputs)
         cstick = (wanted.cstick_x, wanted.cstick_y)
         if thumb.cstick is not None:

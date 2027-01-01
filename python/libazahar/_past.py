@@ -766,9 +766,11 @@ class Past:
         """The guest was walked from point ``index`` through ``ops``: that is now all the history there is."""
         r, emu = self._r, self._r._emu
         point = r.ring.points[index]
+        now = emu.frame_total + (1 if emu._frame_is_open() else 0)
+        wanted = point.journal.wanted_at(now) if now > point.frame else point.wanted
         r._truncate(index, emu.frame_total, ops)
         # the walk left the core's state in ``_held``; the asked one comes from the history
-        emu._take_input(point.journal.wanted_at(emu.frame_total) if emu.frame_total > point.frame else point.wanted)
+        emu._take_input(wanted)
         r._settle_at(emu.frame_total)
         if why:
             r._break(why)

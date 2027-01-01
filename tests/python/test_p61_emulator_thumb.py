@@ -6,11 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from libazahar import ArgumentError, Buttons, Circle, StateError, Thumb, _abi, _rewind, _split, wireless
+from libazahar import ArgumentError, Buttons, Circle, StateError, Thumb, _abi, _past, _rewind, _split, wireless
+from libazahar._live_holder import Recipe
 from libazahar._thumb import bend, circle_units
 from libazahar.inputs import Held, fold, held_after
 from test_p20_split import Spy
 from test_p21_rewind import make
+from test_p57_past import make_debug
 
 PAD = Thumb(rest=(5, -3), jitter=1, reach=140, seed=7)
 ITEMS = [(1, Circle(32767, 0)), (9, Buttons.A), (30, Circle(-20000, -20000)), (31, Buttons(0)), (50, Circle(0, 0))]
@@ -63,22 +65,35 @@ def test_one_run_of_60_equals_60_of_1_and_a_cut_run(tmp_path):
         assert len([1 for op, _ in client.requests if op == "run"]) == {"whole": 1, "ones": 60, "cut": 9}[name]
 
 
+def recipe_of(log, path):
+    """The state per frame of the live recipe made of ``log``, as the holder records it."""
+    recipe = Recipe(path, [], 0)
+    for frame, held in log:
+        recipe.record(frame, held)
+    return [(frame, held) for _, frame, held in recipe.entries]
+
+
 @pytest.mark.parametrize("how", ["refused", "stop"])
 def test_only_the_frames_that_ran_are_folded(tmp_path, how):
     expected, _ = whole()
     emu, client = thumbed(tmp_path)
     if how == "refused":
-        client.fail["run"] = [ArgumentError("frame 31: the core refused it")]
+        client.fail["run"] = [ArgumentError("frame 30: the core refused it")]
         with pytest.raises(ArgumentError):
             run_items(emu, 1, 60)
-        ran = 31                                                     # the inputs of the refused frame are held too
+        ran = 30                                                     # the inputs of the refused frame are held too
+        client.final_frame_total = 29                                # as the map counts; the stand-in does not
     else:
-        client.script = [{"frames": 30, "stop": _abi.AZH_STOP_BREAKPOINT, "open": 1}]
+        client.script = [{"frames": 29, "stop": _abi.AZH_STOP_BREAKPOINT, "open": 1}]
         run_items(emu, 1, 60)
-        ran = 31                                                     # the open frame has its input already
+        ran = 30                                                     # the open frame has its input already
     records, _ = fold(ITEMS, 60, Held())
     assert emu._held == held_after(records, ran, Held()) and emu._sent == expected[ran]
     assert sent_per_frame(emu._sent_log, last=ran) == {f: expected[f] for f in range(1, ran + 1)}
+    # going on: frame 30, where the stick moves, already has its input, so the whole is what one run would have sent
+    run_items(emu, ran, 61 - ran)
+    assert sent_per_frame(emu._sent_log) == expected
+    assert sent_per_frame(recipe_of(emu._sent_log, tmp_path / "recipe.txt")) == expected
 
 
 def test_back_gives_the_same_jitter_and_both_values(tmp_path):
@@ -92,6 +107,58 @@ def test_back_gives_the_same_jitter_and_both_values(tmp_path):
     del emu._sent_log[:]
     run_items(emu, 36, 25)
     assert sent_per_frame([(35, then[1])] + emu._sent_log, first=36) == {f: first[f] for f in range(36, 61)}
+    # back by one frame: the frame run again is bent again, not taken for one the guest is already in
+    assert _rewind.back(emu, 1) == 59
+    del emu._sent_log[:]
+    run_items(emu, 60, 1)
+    assert emu._sent == first[60] != first[59]
+
+
+def test_a_back_whose_load_is_refused_changes_nothing(tmp_path):
+    emu, client = thumbed(tmp_path, _rewind.Rewind(every=20))
+    emu.run(45, inputs=[(1, Circle(10000, 0))], exact_inputs=True)
+    emu.run(5, inputs=[(1, Circle(-32767, 0)), (1, Buttons.A)], exact_inputs=True)
+    before = (emu.frame_total, emu._held, emu._sent)
+    client.fail["load_state"] = [StateError("damaged")]
+    with pytest.raises(StateError, match="the point was not loaded"):
+        emu.back(25)
+    assert (emu.frame_total, emu._held, emu._sent) == before and emu._held != emu._sent and emu.thumb is PAD
+
+
+@pytest.mark.parametrize("thumb", [Thumb(rest=(5, -3)), None], ids=["thumb", "none"])
+def test_going_back_into_an_open_frame_keeps_what_was_asked_there(tmp_path, monkeypatch, thumb):
+    emu, client = make_debug(tmp_path, _rewind.Rewind(every=100_000, debug=True))
+    emu.thumb, emu._motion = thumb, False
+    client._crash = None
+    emu.run(1)
+    emu.run(1)
+    stop = {"frames": 0, "stop": _abi.AZH_STOP_BREAKPOINT, "open": 1}
+    client.script = [dict(stop)]
+    emu.run(5, inputs=[(1, Buttons.A), (1, Circle(32767, 0))], exact_inputs=True)     # stops inside frame 3
+    then = (emu._held, emu._sent)
+    emu.run(4)
+    client.script = [dict(stop)]
+    emu.run(5)
+    plain = _past.Walk._run
+
+    def stops_again(walk, entry, target):
+        if entry.stopped == "breakpoint":
+            client.script = [dict(stop)]
+        return plain(walk, entry, target)
+
+    monkeypatch.setattr(_past.Walk, "_run", stops_again)
+    # a look goes back and returns: both values are as they were, and the guest is given the sent one
+    monkeypatch.setattr(_past.Walk, "fingerprint", lambda walk: {})            # the stand-in has no guest memory
+    monkeypatch.setattr(_past, "_below", lambda emu: {})
+    monkeypatch.setattr(_past.Walk, "compare", lambda walk, end, settles=False: None)
+    now = (emu._held, emu._sent, emu._core_held())
+    del client.requests[:]
+    assert emu.past.fault() is None
+    assert (emu._held, emu._sent, emu._core_held()) == now
+    assert [args[0][1:] for op, args in client.requests if op == "set_input"][-1] == now[2].as_record(0)[1:]
+    _past.Past(emu._rewind).stop(1)
+    assert (emu.frame_total, emu._open_frame) == (2, 1) and (emu._held, emu._sent) == then
+    assert emu.keys == Buttons.A and emu._held.circle_x == 32767
 
 
 def test_a_load_gives_the_core_the_asked_state_and_starts_the_mean_anew(tmp_path):
@@ -109,6 +176,10 @@ def test_a_load_gives_the_core_the_asked_state_and_starts_the_mean_anew(tmp_path
     emu.run(1, exact_inputs=True)
     # not averaged with the position from before the load: the limit and the rest offset only
     assert (circle_units(emu._sent.circle_x), circle_units(emu._sent.circle_y)) == (-134, -10) and emu._held == wanted
+    del client.requests[:]
+    emu.reset()                                                 # as after a load
+    assert emu._sent is None and [args[0][1:] for op, args in client.requests if op == "set_input"] == [
+        wanted.as_record(0)[1:]]
 
 
 def test_set_input_sends_the_bent_position_and_taking_the_thumb_off_the_asked_one(tmp_path):

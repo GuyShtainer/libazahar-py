@@ -198,8 +198,8 @@ def test_a_live_smooth_judges_the_walk_and_a_session_may_end_with_it_on(cli, see
     rested = live_rows(cli, "s2", tmp_path)
     last = max(rested)
     at_rest = [(rested[f]["cx"], rested[f]["cy"]) for f in range(last - 3, last + 1)]
-    # within 2, not 1: the next mean starts from the jittered position and is cut towards zero; (0, 0) is still out
-    assert all(abs(x - 5) <= 2 and abs(y + 3) <= 2 for x, y in at_rest), at_rest
+    # the jitter is 1; (0, 0) is still out
+    assert all(abs(x - 5) <= 1 and abs(y + 3) <= 1 for x, y in at_rest), at_rest
     code, reply, _ = cli("live", "status", "s2")
     assert code == 0 and reply["thumb"]["seed"] == 7, reply
     code, reply, _ = cli("live", "thumb", "s2", "off")
@@ -237,14 +237,16 @@ def _mean(now: int, last: int) -> int:
 
 
 def _sent(exact: bool) -> list:
-    """The unit the thumb should send on each frame of the path."""
+    """The unit the thumb should send on each frame of the path: the mean starts from where the frame before wanted to
+    be."""
     out, last = [], None
     for asked in ASKED + [ASKED[-1]] * HELD_FRAMES:
-        side = [a + r for a, r in zip(asked, REST)]
+        place = [max(-154, min(154, a + r)) for a, r in zip(asked, REST)]
+        side = place
         if exact and last is not None:
-            side = [_mean(now, before) for now, before in zip(side, last)]
-        last = tuple(max(-154, min(154, v)) for v in side)
-        out.append(last)
+            side = [_mean(now, before) for now, before in zip(place, last)]
+        last = place
+        out.append(tuple(side))
     return out
 
 
