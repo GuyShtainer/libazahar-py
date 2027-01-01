@@ -1,20 +1,21 @@
 <!-- handoff: slim v1 | current tasks only | rewritten whole from docs/status/templates/handoff.md | budget 80 lines | never append -->
 # libazahar-py handoff
 
-As of: 2027-01-01 16:42 (main loop). 1.20.0 is public and closed. 1.21.0 is on GitHub as the branch release-1.21.0 and in its checks. Guy is awake and answering.
+As of: 2027-01-01 16:53 (main loop). 1.20.0 is public and closed. 1.21.0 is staged at ac05598a, on GitHub as the branch release-1.21.0, and in its final checks. Guy is awake and answering.
 This file, in worktree .claude/worktrees/54-int (branch 63-int, on the cleaned history), is the current one; the copies elsewhere are older. Paths under runs/ are in the main folder. A lane that starts, ends or merges changes this file in the same step.
 
 ## Running now
 | What | Where | Agent id | It stops when |
 |---|---|---|---|
-| laz-6300: GitHub's Linux (53152540473) and Windows (53152540439) tests on d5807238 | branch release-1.21.0, .claude/worktrees/rel63 | main | both are green; a red one is read first |
-| laz-6300: Mac builds of 1.21.0, then their tests (build-mac.sh, gates-mac.sh) | .claude/worktrees/rel63; runs/p63/rel/build-mac.run, gates-mac.run | main | both end with rc 0 |
+| laz-6300: GitHub's Linux and Windows tests on ac05598a (ci-gate.sh, writes ci.ok) | branch release-1.21.0, .claude/worktrees/rel63; runs/p63/rel/ci-gate.run | main | both are green; a red one is read first |
+| laz-6300: fresh installs of 1.21.0 on the Mac and the PC (installs.sh, writes install.ok; the Mac part waits for the Mac lock) | runs/p63/rel/installs.run, clone-mac.run, clone-pc.run | main | both lines are in install.ok; to stop the PC part: runs/p63/rel/stop-pc.sh |
+| laz-6300: legal audit of 1.21.0 (brief runs/p63/briefs/AUDIT.md) | runs/p63/audit-1.md, runs/p63/rel/audit.ok | a25117d784ccd28f9 | it hands back; audit.ok must name ac05598a |
 | laz-6700, lane K: new pictures per screen, compared in the host, ABI 20 (brief runs/p67/briefs/K.md) | branch 67-k from 3b45a77b, .claude/worktrees/67-k; report runs/p67/K/report-K.md | ac19fb0ca3ff53faa | it hands back |
 
 ## Next steps, in order
 1. laz-6300, release 1.21.0 (with the worn pad of laz-6100). Guy's yes of 2027-01-01 about 16:05: publish once every check has passed (GitHub's tests, both fresh installs, the legal check); any failure: nothing is published. Order in runs/p63/rel/REPORT.md section 5.
-   - Done: push p1, ci-start, mac-wait (pins commit made on top of d5807238), the 1.20.0 state on the PC.
-   - Next, when both Mac scripts are green: the result lines in the release notes as the last commit, `restage.sh`, `installs.sh`, `push.sh p2`, `ci-gate.sh`, the legal audit (agent release-legal-audit, brief runs/p63/briefs/AUDIT.md), `release-all.sh`.
+   - Done: Mac builds and tests green, result lines, the Windows test correction (ac05598a, the last commit), restage, push p2.
+   - Next, when install.ok, ci.ok and audit.ok all name ac05598a: `release-all.sh`. Any further commit: restage.sh, then installs, push p2, ci-gate and the audit again.
    - After it is public: `after-public.sh`, `gh-install.sh`, `published.py`, commit, `push.sh p3` (deletes the release branch, Guy's standing "Always yes").
 2. laz-6700 (plan docs/plans/phase-67.md): when lane K hands back, start lane K2 on its last commit (sonnet, brief runs/p67/briefs/K2.md: card counts, the thread warning, a wait for the picture; builds cores). Then one opus review of both. 67-k joins nothing before 1.22.0 is cut: it carries ABI 20 for lazpy.17.
 3. laz-6200, lazpy.16 with ABI 19: once 1.21.0 is public, join branch 64-x (tip 00653782) and then 67-l (tip 3b45a77b) into 63-int, then release 1.22.0. Cores to ship: runs/p64/K2/cores (not runs/p64/K/cores). What its release must change: runs/p64/W/report-W.md, "Open"; also STATUS.md line 41 still says "not console time".
