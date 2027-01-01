@@ -31,3 +31,5 @@ none yet
 - 2027-01-01 10:44 `speed` prints frames drawn per 60: frames with draws, not new pictures on the screen.
 - 2027-01-01 10:44 Not known: whether the emulated HOME Menu can open the gift box of a newly installed title.
 - 2027-01-01 15:39 Guy, asked whether 1.20.0 may be published: "Od course. Anytbing else to build?" The main loop chose this item first and started its plan (opus, brief runs/p67/briefs/P.md, plan runs/p67/phase-67.md).
+- 2027-01-01 16:09 The plan is written (runs/p67/phase-67.md, opus, 15:39-15:46): new pictures per screen, a warning for a starved thread, counts of card work, a cost per read given by the caller. One opus review runs.
+- 2027-01-01 16:14 Reviewed (runs/p67/review-plan.md): two blockers, both on the thread warning (false alarms on a polling worker; a test that passes on broken code). Ruling: new pictures per screen, the "not a console's speed" sentence and the guide text join the lazpy.16 release; the counts of card work and the warning go to lazpy.17; a cost per read is cut until console rows agree. The plan is being revised.

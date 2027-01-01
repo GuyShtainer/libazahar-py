@@ -1,21 +1,20 @@
 ---
-asof: 2027-01-01 15:45
+asof: 2027-01-01 16:14
 ---
 # libazahar-py status: read this first
 
 A headless, scriptable host for the Azahar 3DS emulator's libretro core, plus a Python layer. Public GPLv3, always publish-ready. What to do this hour: `docs/status/lazpy/1-in-progress/HANDOFF.md`.
 
 ## Now
-- 1.19.0 is public since 2026-12-31 23:44 for the Mac, Windows and Linux: the rest of backwards debugging, the faster drawing times and the four features Guy chose. Every check of the release files passed: the installs on the Mac and the PC, GitHub's Windows and Linux tests and the legal check. It installs from GitHub on both computers.
-- 1.19.0 is closed: its texts are on GitHub's main page, and GitHub's live Windows test passes after a repair of two test files (laz-6000).
+- 1.20.0 is public since 2027-01-01 15:43 for the Mac, Windows and Linux (laz-6100): a stick that follows a path, and a number for how even a scrolling picture moves. Every check passed: the installs on the Mac and the PC, GitHub's Windows and Linux tests and the legal check. It installs from GitHub on both computers, its texts are on GitHub's main page and its release branches are deleted.
 - The PC's shared install runs core lazpy.5 from our own build since 2026-12-23.
 
 ## Next
 - Measure the values still missing on the real consoles: the program is ready and Guy allowed installing it; it waits until the consoles are free and he accepts it at the console window (laz-5600).
-- The next release, 1.20.0 (laz-6100): a stick that follows a path, and a number for how even a scrolling picture moves. The history was tidied before the release. The cleaned history with the same code is on GitHub since 08:37 under a new branch name. GitHub has built it; every check of the new files passed; it is public since 2027-01-01 15:43.
-- The release after it: a stick that behaves like a real, slightly worn pad, and playing back a stick recording from a console (laz-6100). Built, reviewed twice, corrected and joined; the whole test suite passed.
-- In the same release, approved by Guy in advance on 2027-01-01 (laz-6300): reading an app's variables by their C name (equal to the GDB debugger on all 1,227 values compared), stored pictures with a helper for pytest, and waiting until a variable or the picture is as wanted, also in a live session. All are built, reviewed, corrected and joined; the whole test suite passed (2,250 fast and 108 live tests, 0 failed). It waits for 1.20.0.
+- The next release, 1.21.0, has a stick that behaves like a real, slightly worn pad, and playing back a stick recording from a console (laz-6100). Built, reviewed twice, corrected and joined; the whole test suite passed.
+- In the same release, approved by Guy in advance on 2027-01-01 (laz-6300): reading an app's variables by their C name (equal to the GDB debugger on all 1,227 values compared), stored pictures with a helper for pytest, and waiting until a variable or the picture is as wanted, also in a live session. All are built, reviewed, corrected and joined; the whole test suite passed (2,250 fast and 108 live tests, 0 failed). Guy allowed publishing it once every check has passed; its branch is being prepared.
 - Then a new core (laz-6200): count badly aligned 64-bit atomics, which a real console may refuse, or stop at them; stop at a chosen system call; write which source lines ran. The core is built and passed its tests on the Mac, Windows and Linux; the Python part and the live commands are built and reviewed too; the fault found in the core is fixed and the whole test suite passed. It waits for 1.21.0.
+- After that: what real consoles showed and the emulator hid (laz-6700): new pictures per screen, a warning for a thread that gets no time, counts of card work. The plan is reviewed and being corrected.
 - pip install from PyPI: legally checked and allowed by Guy; needs his two accounts (laz-4300).
 
 ## Features

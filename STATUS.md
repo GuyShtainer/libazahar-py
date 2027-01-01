@@ -28,6 +28,7 @@ Published in v1.20.0 (laz-6100; core lazpy.15 on all three systems, host ABI 18,
 - `smooth`: how even the steps of a scrolling picture are, live or from a recording. It does not say that a console draws them in time.
 - No new core: the core files are 1.19.0's.
 - The release files passed their checks on a Mac, a Windows PC and GitHub's Windows and Linux machines. A state saved by 1.19.0 loads (Mac, Windows).
+- 1.20.0 installs from GitHub on a Mac and a Windows PC up to the quickstart; GitHub's Linux test passed on the published files.
 - Not tried: a real 3DS.
 
 ## New in 1.19.0
