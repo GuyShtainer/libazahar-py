@@ -1314,3 +1314,4 @@ date	bet	phase	agent_id	model	role	kind	start	end	hours	source
 2027-01-01	second revision of the plan of phase 67: pictures compared in the host, two lane briefs	phase-67	a92160165f6d58c74	opus	plan	process	16:36	16:42	0.10	agent duration 346 s
 2027-01-01	1.21.0: Windows test corrected, staged and pushed again, final checks started	phase-63	main	opus	main	process	16:46	16:53	0.12	main loop, date
 2027-01-01	legal audit of 1.21.0	phase-63	a25117d784ccd28f9	opus	review	process	16:49	16:56	0.12	agent duration 418 s
+2027-01-01	1.21.0: installs read, lessons, handoff and progress	phase-63	main	opus	main	process	17:33	17:34	0.02	main loop, date
