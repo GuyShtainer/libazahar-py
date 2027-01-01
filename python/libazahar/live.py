@@ -1183,6 +1183,46 @@ class LiveSession:
             raise ArgumentError(f"thumb must be a Thumb or None, got {thumb!r}")
         return self._new_op("thumb", args, "thumb", needed=19)
 
+    def var(self, path: str, set: Any = None) -> Dict[str, Any]:
+        """Read the variable at ``path`` of the session's ELF (``Emulator.vars``; the reply has ``value``, ``type``,
+        ``addr_hex``, ``size``, for an enum ``name`` too); with ``set`` write it first (a number, a bool or an enum's
+        name; the recipe cannot replay a write and says so). Needs ``elf``. Protocol 20."""
+        reply = self._var_reply(path, set, None)
+        _raise_for_error(reply)
+        return reply
+
+    def var_names(self, pattern: str = "*") -> Dict[str, Any]:
+        """The variables that match the shell ``pattern``: ``names`` (the first of them) and ``total``. Protocol 20."""
+        reply = self._var_reply(None, None, pattern)
+        _raise_for_error(reply)
+        return reply
+
+    def _var_reply(self, path: Optional[str], value: Any, pattern: Optional[str]) -> Dict[str, Any]:
+        if isinstance(value, bool):
+            value = "true" if value else "false"
+        args = {"path": path, "set": None if value is None else str(value), "names": pattern}
+        return self._new_op("var", args, "var", needed=20)
+
+    def wait_until(self, frames: int, *, var: Optional[str] = None, picture: Any = None, screen: str = "top",
+                   box: Any = None, max_delta: int = 0, max_pixels: int = 0, every: int = 1,
+                   wait: float = CALL_WAIT_S, timeout: Optional[float] = None) -> Dict[str, Any]:
+        """Run at most ``frames`` frames, until ``var`` ("PATH OP VALUE", as ``g_room==2``; needs ``elf``) holds or the
+        screen shows ``picture`` (a file; ``screen``, ``box``, ``max_delta``, ``max_pixels`` as ``ScreenIs``). The
+        reply has ``met``, ``frames`` and ``last``; not met is ``ok`` False and ``exit_code`` 1, not an exception. The
+        recipe gets one ``wait`` of the frames that ran. Protocol 20."""
+        reply = self._wait_until_reply(frames, var, picture, screen, box, max_delta, max_pixels, every, wait, timeout)
+        _raise_for_error(reply)
+        return reply
+
+    def _wait_until_reply(self, frames: int, var: Optional[str], picture: Any, screen: str, box: Any, max_delta: int,
+                          max_pixels: int, every: int, wait: float, timeout: Optional[float]) -> Dict[str, Any]:
+        args: Dict[str, Any] = {"frames": frames, "every": every, "var": var}
+        if picture is not None:                             # the holder runs elsewhere: the file's absolute path
+            args.update(picture=str(Path(picture).resolve()), screen=screen,
+                        box=list(box) if isinstance(box, (list, tuple)) else box,
+                        max_delta=max_delta, max_pixels=max_pixels)
+        return self._new_op("wait_until", args, "wait-until", wait, timeout, needed=20)
+
     def back(self, frames: int) -> Dict[str, Any]:
         """Go back ``frames`` frames in this recipe segment (``Emulator.back``); the recipe forgets what came after.
         The reply has ``frame``, ``segment`` and ``stale``. The session needs ``rewind``. Protocol 9."""
@@ -1586,6 +1626,15 @@ def _smooth_verb(session: LiveSession, args: argparse.Namespace) -> Dict[str, An
     return session._smooth_reply(args.box, args.small, args.max_shift)
 
 
+def _wait_until_verb(session: LiveSession, args: argparse.Namespace) -> Dict[str, Any]:
+    picture = {"--screen": args.screen, "--box": args.box, "--max-delta": args.max_delta,
+               "--max-pixels": args.max_pixels}
+    if args.var is not None and any(value is not None for value in picture.values()):
+        raise ArgumentError(f"{', '.join(picture)} go with --picture")
+    return session._wait_until_reply(args.frames, args.var, args.picture, args.screen or "top", args.box,
+                                     args.max_delta or 0, args.max_pixels or 0, args.every, args.wait, args.timeout)
+
+
 def _thumb_verb(session: LiveSession, args: argparse.Namespace) -> Dict[str, Any]:
     numbers = {key: getattr(args, key) for key in ("rest", "jitter", "reach", "seed") if getattr(args, key) is not None}
     if args.action == "off":
@@ -1826,6 +1875,10 @@ def _run_verb(args: argparse.Namespace) -> Dict[str, Any]:
         return _smooth_verb(session, args)
     if verb == "thumb":
         return _thumb_verb(session, args)
+    if verb == "var":
+        return session._var_reply(args.path, args.set, args.names)
+    if verb == "wait-until":
+        return _wait_until_verb(session, args)
     if verb == "back":
         return session._back_reply(args.frames)
     if verb == "past":
@@ -2068,6 +2121,23 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--jitter", type=int, metavar="J", help="the most a side moves by chance each frame")
     p.add_argument("--reach", type=int, metavar="R", help="the radius the pad gets to")
     p.add_argument("--seed", type=int, metavar="S", help="picks the chance (default 0)")
+    p = verb("var", "read or write a variable of the app by its C name (needs start --elf; protocol 20; USING 12zb)")
+    p.add_argument("path", nargs="?", metavar="PATH", help="g_ctl.rooms, g_list[2]->next, *g_ptr, file.c:NAME")
+    p.add_argument("--set", metavar="VALUE", help="write a number, true, false or an enum's name first")
+    p.add_argument("--names", metavar="PATTERN", help="list the variables that match, in place of PATH")
+    p = verb("wait-until", "run at most FRAMES frames, until a variable or a picture matches (exit 1 when never; "
+                           "protocol 20; USING 12zb)")
+    p.add_argument("frames", type=_positive_int, metavar="FRAMES")
+    what = p.add_mutually_exclusive_group(required=True)
+    what.add_argument("--var", metavar='"PATH OP VALUE"', help="as g_room==2; OP is == != < <= > >= (needs start --elf)")
+    what.add_argument("--picture", metavar="FILE", help="the screen shows this picture")
+    p.add_argument("--screen", choices=("top", "bottom"), help="--picture: which screen (default top)")
+    p.add_argument("--box", type=_rectangle, metavar="X,Y,W,H", help="--picture: only this part of the screen")
+    p.add_argument("--max-delta", type=int, metavar="D", help="--picture: how far a colour channel may be off")
+    p.add_argument("--max-pixels", type=int, metavar="P", help="--picture: how many pixels may be off by more")
+    p.add_argument("--every", type=_positive_int, default=1, metavar="N", help="look every N frames (default 1)")
+    p.add_argument("--wait", type=float, default=CALL_WAIT_S, metavar="S", help="as do --wait")
+    p.add_argument("--timeout", type=float, metavar="S", help="as do --timeout")
     p = verb("backtrace", "the calls that led to where a thread is now (also at a stop; protocol 9)")
     p.add_argument("--tid", type=int, metavar="T", help="the thread (default: the main thread; at a debug stop the stopped one)")
     p.add_argument("--limit", type=int, default=64, metavar="N", help="at most N calls (default 64)")

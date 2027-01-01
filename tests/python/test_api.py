@@ -118,7 +118,7 @@ PUBLIC_NAMES = [
     "Hook", "Recording", "Instruction", "Frame", "GdbServer", "Rewind",
     "Battery", "Voice", "Texture", "Target", "Voices", "Gpu", "Cheats", "Cheat",
     "Picture", "Sheet", "DepthImage", "Stems", "StateLibrary",
-    "MODELS", "state_model", "Cover", "KeyboardError", "stick_path", "Thumb",
+    "MODELS", "state_model", "Cover", "ScreenIs", "VarPlace", "Waited", "KeyboardError", "stick_path", "Thumb",
     "Smoothing", "SmoothResult", "SmoothRow", "SmoothCheck",
 ]
 

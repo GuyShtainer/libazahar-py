@@ -44,6 +44,8 @@ if TYPE_CHECKING:
     from ._record import Recording
     from ._smooth import Smoothing
     from ._unwind import Frame
+    from ._vars import Vars
+    from ._wait import Check, Waited
 
 __all__ = ["Emulator"]
 
@@ -583,6 +585,7 @@ class Emulator:
     _gdb_servers: Optional["weakref.WeakSet[GdbServer]"] = None     # filled by GdbServer
     _kept: Tuple[Item, ...] = ()        # do(exact_inputs=True): releases due at frame 1 of the next run
     _thumb: Optional[Thumb] = None      # ``thumb``; ``_held`` stays the WANTED state
+    _vars: Optional["Vars"] = None      # ``vars``, made at its first use
     _sent: Optional[Held] = None        # what the core holds where a thumb bent it; None: it holds ``_held``
     _sent_log: Optional[List[Tuple[int, Held]]] = None      # (frame, state) of what a thumb made us send; the holder's
     _unfolded: Optional[Tuple[Any, int]] = None             # (bent records, frame_total) of a batch not folded yet
@@ -1358,6 +1361,30 @@ class Emulator:
             raise self._client.annotate(StateError(IN_GROUP_TEXT))
 
     # ---- running ----
+    @property
+    def vars(self) -> "Vars":
+        """The app's variables by their C names: ``emu.vars["g_ctl.rooms"]``, and ``= value`` to write one number.
+
+        A path is ``NAME`` (``ns::NAME``, ``file.c:NAME``), then ``.field``, ``->field``, ``[N]``; a leading ``*``
+        follows a pointer. ``at(path)`` gives its address, size and type, ``names(pattern)`` what there is. It needs the
+        app's ELF with debug information, which is read at the first use. ArgumentError for what cannot be read or
+        written, GuestMemoryError for unmapped memory."""
+        if self._vars is None:
+            from ._vars import Vars
+            self._vars = Vars(self)
+        return self._vars
+
+    def wait_until(self, check: "Check", frames: int, *, every: int = 1, **run_options: Any) -> "Waited":
+        """Run at most ``frames`` frames and stop where ``check`` is met.
+
+        ``check`` is a function that gets this emulator and returns something true, or a :class:`~libazahar.ScreenIs`.
+        It is looked at before the first frame, then every ``every`` frames counted from here, and after the last one,
+        all in one :meth:`run` (``run_options`` are its options). A ``GuestMemoryError`` in the check means "not yet";
+        any other exception goes through. Returns ``Waited(met, frames, result, last)``, true when met: never met is no
+        error. Refused inside a callback and in a Wireless link."""
+        from ._wait import wait_until
+        return wait_until(self, check, frames, every=every, **run_options)
+
     def run(self, frames: int, *, inputs: Iterable[Tuple[int, Item]] = (), shots: Iterable[int] = (),
             stop_file: Optional[str] = None, stop_text: Optional[str] = None, stop_every: int = 30,
             stop_new: bool = False, debug_text: Optional[str] = None, wall_limit: Optional[float] = None,
