@@ -74,7 +74,7 @@ test_p20_record.py::test_u9_a_real_ffmpeg_makes_the_film => ^no ffmpeg and ffpro
 # the debugger's readers are judged by devkitARM's tools, which the PC may not have (as test_elf.py above)
 test_p22_code.py::* => ^no arm-none-eabi-
 test_p22_lines.py::* => ^no arm-none-eabi-
-test_p63_vars.py::test_addresses_and_sizes_are_gdbs* => ^no arm-none-eabi-
+test_p63_vars.py::test_addresses_and_sizes_are_gdbs => ^no arm-none-eabi-
 test_p22_unwind.py::* => ^no arm-none-eabi-
 test_p22_disasm.py::* => ^no arm-none-eabi-
 test_p22_live.py::* => ^no arm-none-eabi-(gdb|objdump)

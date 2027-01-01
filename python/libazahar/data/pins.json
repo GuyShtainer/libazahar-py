@@ -1,10 +1,10 @@
 {
-  "release": "v1.20.0",
-  "release_url": "https://github.com/GuyShtainer/libazahar-py/releases/tag/v1.20.0",
+  "release": "v1.21.0",
+  "release_url": "https://github.com/GuyShtainer/libazahar-py/releases/tag/v1.21.0",
   "systems": {
     "macos-arm64": {
       "core": {
-        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.20.0/azahar_lazpy_libretro-2126.2-lazpy.15-macos-arm64.zip",
+        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.21.0/azahar_lazpy_libretro-2126.2-lazpy.15-macos-arm64.zip",
         "sha256": "2d733b8496a6f5542ab1a2a46eca3c6133d12387d838ef53dc92d300223e2118",
         "names": [
           "azahar_lazpy_libretro.dylib",
@@ -17,18 +17,18 @@
         "size": 8894749
       },
       "host": {
-        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.20.0/libazahar-py-host-1.20.0-macos-arm64.zip",
-        "sha256": "63bd98c7b640231d93b254a1420fb1d54f9687758852efce0a6b17c1172ad50d",
+        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.21.0/libazahar-py-host-1.21.0-macos-arm64.zip",
+        "sha256": "ba2ec705f7446f799e3be761551a7420a2f9c20d87788fa6460598f65ec252f6",
         "names": [
           "libazhost.dylib",
           "azhost",
           "LICENSE",
           "SOURCE.md"
         ],
-        "size": 106274
+        "size": 106263
       },
       "testapp": {
-        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.20.0/testapp.3dsx",
+        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.21.0/testapp.3dsx",
         "sha256": "ba10699831f2a1c88b56de119bd2f8caab465e051eb350954b7be1cd7b027ccd",
         "names": [],
         "size": 154160
@@ -45,7 +45,7 @@
     },
     "windows-x64": {
       "core": {
-        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.20.0/azahar_lazpy_libretro-2126.2-lazpy.15-windows-x64.zip",
+        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.21.0/azahar_lazpy_libretro-2126.2-lazpy.15-windows-x64.zip",
         "sha256": "ab055b62827f4d43a173d78b7bea15ac722340d380e4f50e1f845cf2385cc7f4",
         "names": [
           "azahar_lazpy_libretro.dll",
@@ -58,8 +58,8 @@
         "size": 14379933
       },
       "host": {
-        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.20.0/libazahar-py-host-1.20.0-windows-x64.zip",
-        "sha256": "5999af9a481fb6806dbd288a869eca663104eb8367295e9e74c38fc977d8a4b8",
+        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.21.0/libazahar-py-host-1.21.0-windows-x64.zip",
+        "sha256": "a02d6a21272bfac7f23df2ceec6cbab0c8500a244d96b49baab03e2cb5932581",
         "names": [
           "libazhost.dll",
           "azhost.exe",
@@ -70,7 +70,7 @@
         "size": 230204
       },
       "testapp": {
-        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.20.0/testapp.3dsx",
+        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.21.0/testapp.3dsx",
         "sha256": "ba10699831f2a1c88b56de119bd2f8caab465e051eb350954b7be1cd7b027ccd",
         "names": [],
         "size": 154160
@@ -78,7 +78,7 @@
     },
     "linux-x64": {
       "core": {
-        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.20.0/azahar_lazpy_libretro-2126.2-lazpy.15-linux-x64.zip",
+        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.21.0/azahar_lazpy_libretro-2126.2-lazpy.15-linux-x64.zip",
         "sha256": "f385dad352dc7d0b976d441e3a41607072c182c43189cc2c5a5d99ca726ecba9",
         "names": [
           "azahar_lazpy_libretro.so",
@@ -91,18 +91,18 @@
         "size": 16604722
       },
       "host": {
-        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.20.0/libazahar-py-host-1.20.0-linux-x64.zip",
-        "sha256": "2150f3abe1efc8a0f865aee8284965e8fac77f661c140dd1afd948a17e405ce3",
+        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.21.0/libazahar-py-host-1.21.0-linux-x64.zip",
+        "sha256": "d97087de69fa04e1fc9490aaf2fd288404152ccf7dab40a4253233961be9c8af",
         "names": [
           "libazhost.so",
           "azhost",
           "LICENSE",
           "SOURCE.md"
         ],
-        "size": 116430
+        "size": 116431
       },
       "testapp": {
-        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.20.0/testapp.3dsx",
+        "url": "https://github.com/GuyShtainer/libazahar-py/releases/download/v1.21.0/testapp.3dsx",
         "sha256": "ba10699831f2a1c88b56de119bd2f8caab465e051eb350954b7be1cd7b027ccd",
         "names": [],
         "size": 154160
